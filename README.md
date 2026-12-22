@@ -17,3 +17,5 @@ Après tout changement d'un fichier, augmenter `VERSION` dans `sw.js` : sans cel
 Essai local : `python3 -m http.server`, puis http://localhost:8000.
 
 Police : Figtree, licence OFL (`figtree-LICENSE.txt`).
+
+Icônes : Lucide, licence ISC (`lucide-LICENSE.txt`), déduites de l'intitulé (table `ICONS` dans `app.js`).

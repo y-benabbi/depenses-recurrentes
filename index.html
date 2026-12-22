@@ -18,6 +18,32 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- Icônes Lucide, licence ISC (lucide-LICENSE.txt) -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" /></symbol>
+  <symbol id="i-droplet" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5S5 13 5 15a7 7 0 0 0 7 7" /></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" /></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01" /><path d="M2 8.82a15 15 0 0 1 20 0" /><path d="M5 12.859a10 10 0 0 1 14 0" /><path d="M8.5 16.429a5 5 0 0 1 7 0" /></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" ry="2" /><path d="M12 18h.01" /></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><path d="m17 2-5 5-5-5" /><rect width="20" height="15" x="2" y="7" rx="2" /></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19" /><circle cx="18" cy="16" r="3" /><circle cx="6" cy="19" r="3" /></symbol>
+  <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" /><path d="m2.5 21.5 1.4-1.4" /><path d="m20.1 3.9 1.4-1.4" /><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" /><path d="m9.6 14.4 4.8-4.8" /></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></symbol>
+  <symbol id="i-train-front" viewBox="0 0 24 24"><path d="M8 3.1V7a4 4 0 0 0 8 0V3.1" /><path d="m9 15-1-1" /><path d="m15 15 1-1" /><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z" /><path d="m8 19-2 3" /><path d="m16 19 2 3" /></symbol>
+  <symbol id="i-heart-pulse" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" /></symbol>
+  <symbol id="i-landmark" viewBox="0 0 24 24"><path d="M10 18v-7" /><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z" /><path d="M14 18v-7" /><path d="M18 18v-7" /><path d="M3 22h18" /><path d="M6 18v-7" /></symbol>
+  <symbol id="i-credit-card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /><path d="M6 14h2" /></symbol>
+  <symbol id="i-graduation-cap" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></symbol>
+  <symbol id="i-baby" viewBox="0 0 24 24"><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5" /><path d="M15 12h.01" /><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1" /><path d="M9 12h.01" /></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9" /></symbol>
+  <symbol id="i-gamepad-2" viewBox="0 0 24 24"><line x1="6" x2="10" y1="11" y2="11" /><line x1="8" x2="8" y1="9" y2="13" /><line x1="15" x2="15.01" y1="12" y2="12" /><line x1="18" x2="18.01" y1="10" y2="10" /><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5" /></symbol>
+  <symbol id="i-newspaper" viewBox="0 0 24 24"><path d="M15 18h-5" /><path d="M18 14h-8" /><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2" /><rect width="8" height="4" x="10" y="6" rx="1" /></symbol>
+  <symbol id="i-paw-print" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2" /><circle cx="18" cy="8" r="2" /><circle cx="20" cy="16" r="2" /><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z" /></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol>
+</svg>
 <header>
   <div class="wrap">
     <h1>Dépenses récurrentes</h1>
@@ -32,40 +58,35 @@
     <button id="clear-demo" type="button">Effacer les exemples</button>
   </p>
 
-  <div class="cols">
-    <section aria-labelledby="month">
-      <div class="monthbar">
-        <button id="prev" type="button" aria-label="Mois précédent">‹</button>
-        <h2 id="month" aria-live="polite"></h2>
-        <button id="next" type="button" aria-label="Mois suivant">›</button>
-      </div>
-      <p id="month-sum" class="month-sum"></p>
-      <div class="week" aria-hidden="true"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i></div>
-      <div id="cal" class="cal"></div>
-      <div id="day" class="day" aria-live="polite"></div>
-    </section>
-
-    <section id="cats-box" aria-labelledby="cats-title">
-      <h2 id="cats-title">Où part l’argent</h2>
-      <div id="cats"></div>
-    </section>
-
-    <section class="all" aria-labelledby="list-title">
-      <div class="listbar">
-        <h2 id="list-title">Toutes les dépenses</h2>
-        <label class="sort">Trier par
-          <select id="sort">
-            <option value="date">échéance</option>
-            <option value="amount">montant</option>
-            <option value="name">nom</option>
-          </select>
-        </label>
-      </div>
-      <p id="filter" class="filter" hidden></p>
-      <ul id="list"></ul>
-      <p id="empty" class="empty" hidden>Aucune dépense pour l’instant. Ajoutez un loyer, un abonnement ou une assurance pour voir votre mois se remplir.</p>
-    </section>
+  <div class="switch" role="group" aria-label="Affichage">
+    <button type="button" data-view="list" aria-pressed="true">Liste</button>
+    <button type="button" data-view="calendar" aria-pressed="false">Calendrier</button>
   </div>
+
+  <section id="calendar" aria-labelledby="month" hidden>
+    <div class="monthbar">
+      <button id="prev" type="button" aria-label="Mois précédent">‹</button>
+      <h2 id="month" aria-live="polite"></h2>
+      <button id="next" type="button" aria-label="Mois suivant">›</button>
+    </div>
+    <p id="month-sum" class="month-sum"></p>
+    <div class="week" aria-hidden="true"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i></div>
+    <div id="cal" class="cal"></div>
+    <h3 id="day-title"></h3>
+    <ul id="day" class="rows"></ul>
+  </section>
+
+  <section id="all" aria-label="Toutes les dépenses">
+    <label class="sort">Trier par
+      <select id="sort">
+        <option value="date">échéance</option>
+        <option value="amount">montant</option>
+        <option value="name">nom</option>
+      </select>
+    </label>
+    <ul id="list" class="rows"></ul>
+    <p id="empty" class="empty" hidden>Aucune dépense pour l’instant. Ajoutez un loyer, un abonnement ou une assurance.</p>
+  </section>
   <p class="foot">Enregistré uniquement sur cet appareil. <span id="offline"></span></p>
 </main>
 
@@ -74,29 +95,24 @@
 <dialog id="editor" aria-labelledby="editor-title">
   <form id="form" novalidate>
     <h2 id="editor-title">Nouvelle dépense</h2>
-    <label for="f-name">Nom</label>
-    <input id="f-name" maxlength="60" autocomplete="off" placeholder="Loyer, téléphone, streaming…">
-    <div class="pair">
+    <label for="f-name">Intitulé</label>
+    <input id="f-name" class="big" maxlength="60" autocomplete="off" placeholder="Loyer, téléphone…">
+    <label for="f-amount">Prix en euros</label>
+    <input id="f-amount" class="big" inputmode="decimal" autocomplete="off" placeholder="29,99">
+    <div class="when">
       <div>
-        <label for="f-amount">Montant en euros</label>
-        <input id="f-amount" inputmode="decimal" autocomplete="off" placeholder="29,99">
-      </div>
-      <div>
-        <label for="f-freq">Fréquence</label>
+        <label for="f-freq">Récurrence</label>
         <select id="f-freq"></select>
       </div>
-    </div>
-    <div class="pair">
       <div>
-        <label for="f-date">Date d’un prélèvement</label>
-        <input id="f-date" type="date" aria-describedby="date-help">
+        <label for="f-day">Jour</label>
+        <select id="f-day"></select>
       </div>
-      <div>
-        <label for="f-cat">Catégorie</label>
-        <select id="f-cat"></select>
+      <div id="month-field">
+        <label for="f-month" id="f-month-label">Mois</label>
+        <select id="f-month"></select>
       </div>
     </div>
-    <p id="date-help" class="help">Passé ou à venir : les autres dates en sont déduites.</p>
     <p id="error" class="error" role="alert"></p>
     <div class="actions">
       <button id="save" class="primary" type="submit">Enregistrer</button>
