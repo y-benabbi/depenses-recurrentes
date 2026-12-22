@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Dépenses récurrentes</title>
+<meta name="description" content="Suivi de dépenses récurrentes, utilisable hors ligne. Les données restent sur l'appareil.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b4650">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dépenses">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Dépenses récurrentes</h1>
+    <p class="total"><strong id="avg">0 €</strong> <span>par mois en moyenne</span></p>
+    <p id="year" class="sub"></p>
+  </div>
+</header>
+
+<main class="wrap">
+  <p id="demo" class="demo" hidden>
+    <span>Ces dépenses sont des exemples fictifs.</span>
+    <button id="clear-demo" type="button">Effacer les exemples</button>
+  </p>
+
+  <div class="cols">
+    <section aria-labelledby="month">
+      <div class="monthbar">
+        <button id="prev" type="button" aria-label="Mois précédent">‹</button>
+        <h2 id="month" aria-live="polite"></h2>
+        <button id="next" type="button" aria-label="Mois suivant">›</button>
+      </div>
+      <p id="month-sum" class="month-sum"></p>
+      <div class="week" aria-hidden="true"><i>L</i><i>M</i><i>M</i><i>J</i><i>V</i><i>S</i><i>D</i></div>
+      <div id="cal" class="cal"></div>
+      <div id="day" class="day" aria-live="polite"></div>
+    </section>
+
+    <section id="cats-box" aria-labelledby="cats-title">
+      <h2 id="cats-title">Où part l’argent</h2>
+      <div id="cats"></div>
+    </section>
+
+    <section class="all" aria-labelledby="list-title">
+      <div class="listbar">
+        <h2 id="list-title">Toutes les dépenses</h2>
+        <label class="sort">Trier par
+          <select id="sort">
+            <option value="date">échéance</option>
+            <option value="amount">montant</option>
+            <option value="name">nom</option>
+          </select>
+        </label>
+      </div>
+      <p id="filter" class="filter" hidden></p>
+      <ul id="list"></ul>
+      <p id="empty" class="empty" hidden>Aucune dépense pour l’instant. Ajoutez un loyer, un abonnement ou une assurance pour voir votre mois se remplir.</p>
+    </section>
+  </div>
+  <p class="foot">Enregistré uniquement sur cet appareil. <span id="offline"></span></p>
+</main>
+
+<div class="addbar"><button id="add" type="button">Ajouter une dépense</button></div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form id="form" novalidate>
+    <h2 id="editor-title">Nouvelle dépense</h2>
+    <label for="f-name">Nom</label>
+    <input id="f-name" maxlength="60" autocomplete="off" placeholder="Loyer, téléphone, streaming…">
+    <div class="pair">
+      <div>
+        <label for="f-amount">Montant en euros</label>
+        <input id="f-amount" inputmode="decimal" autocomplete="off" placeholder="29,99">
+      </div>
+      <div>
+        <label for="f-freq">Fréquence</label>
+        <select id="f-freq"></select>
+      </div>
+    </div>
+    <div class="pair">
+      <div>
+        <label for="f-date">Date d’un prélèvement</label>
+        <input id="f-date" type="date" aria-describedby="date-help">
+      </div>
+      <div>
+        <label for="f-cat">Catégorie</label>
+        <select id="f-cat"></select>
+      </div>
+    </div>
+    <p id="date-help" class="help">Passé ou à venir : les autres dates en sont déduites.</p>
+    <p id="error" class="error" role="alert"></p>
+    <div class="actions">
+      <button id="save" class="primary" type="submit">Enregistrer</button>
+      <button id="cancel" type="button">Annuler</button>
+      <button id="delete" class="danger" type="button">Supprimer</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" hidden><span id="toast-text"></span><button id="undo" type="button">Annuler</button></div>
+
+<script src="app.js"></script>
+</body>
+</html>
