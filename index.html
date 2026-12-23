@@ -95,7 +95,7 @@
 
 <dialog id="editor" aria-labelledby="editor-title">
   <form id="form" novalidate>
-    <h2 id="editor-title">Nouvelle dépense</h2>
+    <h2 id="editor-title" tabindex="-1" autofocus>Nouvelle dépense</h2>
     <label for="f-name">Intitulé</label>
     <input id="f-name" class="big" maxlength="60" autocomplete="off" placeholder="Loyer, téléphone…">
     <label for="f-amount">Prix en euros</label>
@@ -126,7 +126,7 @@
 </dialog>
 
 <dialog id="cats" aria-labelledby="cats-title">
-  <h2 id="cats-title">Catégories</h2>
+  <h2 id="cats-title" tabindex="-1" autofocus>Catégories</h2>
   <ul id="cats-list"></ul>
   <p id="cats-empty" class="help" hidden>Aucune catégorie pour l’instant.</p>
   <div class="actions">
@@ -137,7 +137,7 @@
 
 <dialog id="cat-editor" aria-labelledby="cat-title">
   <form id="cat-form" novalidate>
-    <h2 id="cat-title">Nouvelle catégorie</h2>
+    <h2 id="cat-title" tabindex="-1" autofocus>Nouvelle catégorie</h2>
     <label for="c-name">Nom</label>
     <input id="c-name" class="big" maxlength="24" autocomplete="off" placeholder="Perso, pro, maison…">
     <p id="c-color-label" class="label">Couleur</p>

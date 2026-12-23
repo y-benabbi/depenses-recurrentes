@@ -257,6 +257,9 @@
   }
   $('undo').onclick = () => { Object.assign(state, before); save(); render(); $('toast').hidden = true; };
 
+  // Le titre reçoit le focus à l'ouverture : aucun champ n'est sélectionné, le clavier reste fermé.
+  function open(id) { const d = $(id); d.showModal(); d.querySelector('h2').focus({ preventScroll: true }); d.scrollTop = 0; }
+
   /* ---------- Ajout, modification, suppression ---------- */
   let editing = null;
   $('f-freq').append(...Object.entries(FREQS).map(([k, f]) => new Option(f.label, k)));
@@ -322,7 +325,7 @@
     chosen = item ? catOf(item)?.id || null : state.cats.some(c => c.id === filter) ? filter : null;
     renderChoice();
     $('delete').hidden = !item;
-    flag(); $('editor').showModal();
+    flag(); open('editor');
   }
   $('add').onclick = () => edit();
   $('cancel').onclick = () => $('editor').close();
@@ -366,12 +369,12 @@
     $('c-name').value = c ? c.name : '';
     pickColor(c ? c.color : Object.keys(COLORS).find(k => !state.cats.some(x => x.color === k)) || 'blue');
     $('cat-delete').hidden = !c;
-    catError(''); $('cat-editor').showModal();
+    catError(''); open('cat-editor');
   }
   function catsChanged() { renderCats(); if ($('editor').open) renderChoice(); }
   $('filter').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.cat === undefined) { renderCats(); return $('cats').showModal(); }
+    if (b.dataset.cat === undefined) { renderCats(); return open('cats'); }
     const id = b.dataset.cat; filter = id && filter !== id ? id : null; picked = null; render();
     [...$('filter').children].find(x => x.dataset.cat === id)?.focus();
   };
