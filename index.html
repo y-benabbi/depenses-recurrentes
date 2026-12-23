@@ -63,6 +63,8 @@
     <button type="button" data-view="calendar" aria-pressed="false">Calendrier</button>
   </div>
 
+  <div id="filter" class="chips" role="group" aria-label="Filtrer par catégorie"></div>
+
   <section id="calendar" aria-labelledby="month" hidden>
     <div class="monthbar">
       <button id="prev" type="button" aria-label="Mois précédent">‹</button>
@@ -113,11 +115,39 @@
         <select id="f-month"></select>
       </div>
     </div>
+    <p id="f-cat-label" class="label">Catégorie</p>
+    <div id="f-cat" class="chips" role="group" aria-labelledby="f-cat-label"></div>
     <p id="error" class="error" role="alert"></p>
     <div class="actions">
       <button id="save" class="primary" type="submit">Enregistrer</button>
       <button id="cancel" type="button">Annuler</button>
       <button id="delete" class="danger" type="button">Supprimer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="cats" aria-labelledby="cats-title">
+  <h2 id="cats-title">Catégories</h2>
+  <ul id="cats-list"></ul>
+  <p id="cats-empty" class="help" hidden>Aucune catégorie pour l’instant.</p>
+  <div class="actions">
+    <button id="cat-add" class="primary" type="button">Nouvelle catégorie</button>
+    <button id="cats-close" type="button">Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="cat-editor" aria-labelledby="cat-title">
+  <form id="cat-form" novalidate>
+    <h2 id="cat-title">Nouvelle catégorie</h2>
+    <label for="c-name">Nom</label>
+    <input id="c-name" class="big" maxlength="24" autocomplete="off" placeholder="Perso, pro, maison…">
+    <p id="c-color-label" class="label">Couleur</p>
+    <div id="c-color" class="swatches" role="group" aria-labelledby="c-color-label"></div>
+    <p id="cat-error" class="error" role="alert"></p>
+    <div class="actions">
+      <button id="cat-save" class="primary" type="submit">Enregistrer</button>
+      <button id="cat-cancel" type="button">Annuler</button>
+      <button id="cat-delete" class="danger" type="button">Supprimer</button>
     </div>
   </form>
 </dialog>

@@ -27,6 +27,11 @@
   ];
   const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const iconOf = name => (ICONS.find(([, re]) => re.test(plain(name))) || ['repeat'])[0];
+  // Couleurs des catégories : toutes lisibles avec une icône blanche.
+  const COLORS = {
+    blue: ['Bleu', '#2563eb'], orange: ['Orange', '#c2560c'], green: ['Vert', '#2e7d32'], pink: ['Rose', '#d12f7a'],
+    violet: ['Violet', '#7c3aed'], red: ['Rouge', '#c62828'], teal: ['Turquoise', '#0e7c86'], ochre: ['Ocre', '#8f6400'],
+  };
   const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
   const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2024, m, 1).toLocaleDateString('fr-FR', { month: 'long' }));
   // m : période en mois ; w : période en semaines
@@ -80,43 +85,50 @@
 
   /* ---------- Données ---------- */
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  const defaultCats = () => [{ id: 'perso', name: 'Perso', color: 'blue' }, { id: 'pro', name: 'Pro', color: 'orange' }];
   function samples() {
     const t = today();
     const on = (d, shift = 0) => { const x = new Date(t.y, t.m + shift, 1); return iso(x.getFullYear(), x.getMonth(), d); };
     return [
-      ['Loyer', 72000, 'monthly', on(5)],
-      ['Électricité', 6840, 'monthly', on(12)],
-      ['Box internet', 2999, 'monthly', on(18)],
-      ['Forfait mobile', 1299, 'monthly', on(26)],
-      ['Streaming vidéo', 1349, 'monthly', on(8)],
-      ['Streaming musique', 1112, 'monthly', on(28)],
-      ['Salle de sport', 2990, 'monthly', on(3)],
-      ['Assurance auto', 4730, 'monthly', on(10)],
-      ['Assurance habitation', 18600, 'yearly', on(15, 2)],
-      ['Eau', 5400, 'quarterly', on(20, 1)],
-    ].map(([name, cents, freq, date]) => ({ id: newId(), name, cents, freq, date, demo: true }));
+      ['Loyer', 72000, 'monthly', on(5), 'perso'],
+      ['Électricité', 6840, 'monthly', on(12), 'perso'],
+      ['Box internet', 2999, 'monthly', on(18), 'pro'],
+      ['Forfait mobile', 1299, 'monthly', on(26), 'pro'],
+      ['Streaming vidéo', 1349, 'monthly', on(8), 'perso'],
+      ['Streaming musique', 1112, 'monthly', on(28), 'perso'],
+      ['Salle de sport', 2990, 'monthly', on(3), 'perso'],
+      ['Assurance auto', 4730, 'monthly', on(10), 'perso'],
+      ['Assurance habitation', 18600, 'yearly', on(15, 2), 'perso'],
+      ['Eau', 5400, 'quarterly', on(20, 1), 'perso'],
+    ].map(([name, cents, freq, date, catId]) => ({ id: newId(), name, cents, freq, date, catId, demo: true }));
+  }
+  // Données d'avant les catégories : on propose les deux premières, sans toucher aux dépenses.
+  function cleanCats(list) {
+    if (!Array.isArray(list)) return defaultCats();
+    return list.filter(c => c && typeof c.id === 'string' && c.id && typeof c.name === 'string' && c.name.trim())
+      .map(c => ({ id: c.id, name: c.name.trim().slice(0, 24), color: Object.hasOwn(COLORS, c.color) ? c.color : 'blue' }));
   }
   // Ne garde que des dépenses bien formées.
-  function clean(list) {
+  function clean(list, cats) {
     if (!Array.isArray(list)) return null;
     return list.filter(x => x && typeof x.name === 'string' && x.name.trim() && Number.isSafeInteger(x.cents) && x.cents > 0
       && Object.hasOwn(FREQS, x.freq) && typeof x.date === 'string' && validDate(x.date))
       .map(x => ({
         id: typeof x.id === 'string' && x.id ? x.id : newId(), name: x.name.trim().slice(0, 60), cents: x.cents, freq: x.freq,
-        date: x.date, ...(x.demo === true && { demo: true }),
+        date: x.date, ...(cats.some(c => c.id === x.catId) && { catId: x.catId }), ...(x.demo === true && { demo: true }),
       }));
   }
   let canSave = true;
   function load() {
     let raw = null;
     try { raw = localStorage.getItem(KEY); } catch { canSave = false; }
-    if (raw === null) return { items: samples(), sort: 'date', view: 'list' };
+    if (raw === null) return { items: samples(), cats: defaultCats(), sort: 'date', view: 'list' };
     try {
-      const s = JSON.parse(raw), items = clean(s.items);
-      if (items) return { items, sort: ['date', 'amount', 'name'].includes(s.sort) ? s.sort : 'date', view: s.view === 'calendar' ? 'calendar' : 'list' };
+      const s = JSON.parse(raw), cats = cleanCats(s.cats), items = clean(s.items, cats);
+      if (items) return { items, cats, sort: ['date', 'amount', 'name'].includes(s.sort) ? s.sort : 'date', view: s.view === 'calendar' ? 'calendar' : 'list' };
     } catch { /* contenu illisible : mis de côté ci-dessous */ }
     try { localStorage.setItem(KEY + '-illisible', raw); } catch { /* rien à faire */ }
-    return { items: [], sort: 'date', view: 'list' };
+    return { items: [], cats: defaultCats(), sort: 'date', view: 'list' };
   }
   const state = load();
   function save() {
@@ -127,14 +139,22 @@
 
   /* ---------- Affichage ---------- */
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  let view = today(), picked = null;
+  let view = today(), picked = null, filter = null; // filter : null, 'none' ou l'identifiant d'une catégorie
+  const catOf = x => state.cats.find(c => c.id === x.catId);
+  const shown = () => !filter ? state.items : state.items.filter(x => filter === 'none' ? !catOf(x) : x.catId === filter);
+  const paint = (node, c) => { if (c) node.style.setProperty('--cat', COLORS[c.color][1]); return node; };
+  function chip(label, c, id, on) {
+    const b = el('button', 'chip'); b.type = 'button'; b.dataset.cat = id; b.setAttribute('aria-pressed', String(on));
+    if (c) b.append(paint(el('i', 'dot'), c));
+    b.append(el('span', '', label)); return b;
+  }
   const byName = (a, b) => a.name.localeCompare(b.name, 'fr');
 
   function relative(n, t) {
     const k = dayNum(n.y, n.m, n.d) - dayNum(t.y, t.m, t.d);
     if (k === 0) return 'Aujourd’hui';
     if (k === 1) return 'Demain';
-    const date = new Date(n.y, n.m, n.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(n.y !== t.y && { year: 'numeric' }) });
+    const date = new Date(n.y, n.m, n.d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', ...(k > 330 && { year: 'numeric' }) });
     return k <= 7 ? `Dans ${k} jours` : `Le ${date}`;
   }
 
@@ -145,29 +165,43 @@
   }
   // Une ligne : icône, intitulé, prix, détail discret, bouton modifier.
   function row(x, when, soon) {
-    const li = el('li'), b = el('button', 'edit'), mark = el('span', 'mark');
+    const li = el('li'), b = el('button', 'edit'), mark = el('span', 'mark'), c = catOf(x);
+    const detail = el('span', 'd');
+    if (c) { paint(mark, c).classList.add('has'); detail.append(el('b', '', c.name)); }
+    if (c && when) detail.append(' · ');
+    detail.append(el('span', soon ? 'soon' : '', when));
     mark.append(icon(iconOf(x.name)));
     b.type = 'button'; b.dataset.id = x.id; b.setAttribute('aria-label', `Modifier ${x.name}`); b.append(icon('pencil'));
-    li.append(mark, el('span', 'n', x.name), el('span', 'a', money(x.cents)), el('span', soon ? 'd soon' : 'd', when), el('span', 'f', FREQS[x.freq].short), b);
+    li.append(mark, el('span', 'n', x.name), el('span', 'a', money(x.cents)), detail, el('span', 'f', FREQS[x.freq].short), b);
     return li;
   }
 
   function render() {
-    const t = today(), items = state.items;
+    const t = today();
+    if (filter === 'none' ? state.items.every(catOf) : !state.cats.some(c => c.id === filter)) filter = null;
+    const items = shown();
     const total = items.reduce((s, x) => s + yearly(x), 0);
     $('avg').textContent = round(total / 12);
     $('year').textContent = items.length ? `${round(total)} par an` : 'Rien d’enregistré';
-    $('demo').hidden = !items.some(x => x.demo);
+    $('demo').hidden = !state.items.some(x => x.demo);
     const isCal = state.view === 'calendar';
     $('calendar').hidden = !isCal; $('all').hidden = isCal;
     for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+    renderFilter();
     renderMonth(t);
     renderList(t);
   }
 
+  function renderFilter() {
+    const manage = el('button', 'chip manage', 'Gérer'); manage.type = 'button'; manage.setAttribute('aria-label', 'Gérer les catégories');
+    const some = state.items.some(catOf), none = some && !state.items.every(catOf);
+    $('filter').replaceChildren(chip('Tout', null, '', !filter), ...state.cats.map(c => chip(c.name, c, c.id, filter === c.id)),
+      ...(none ? [chip('Sans catégorie', null, 'none', filter === 'none')] : []), manage);
+  }
+
   function renderMonth(t) {
     const { y, m } = view, n = daysIn(y, m), days = Array.from({ length: n + 1 }, () => []);
-    for (const x of state.items) for (const d of daysOf(x, y, m)) days[d].push(x);
+    for (const x of shown()) for (const d of daysOf(x, y, m)) days[d].push(x);
     const sums = days.map(l => l.reduce((s, x) => s + x.cents, 0)), sum = sums.reduce((a, b) => a + b, 0);
     const title = new Date(y, m, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
     $('month').textContent = title[0].toUpperCase() + title.slice(1);
@@ -183,7 +217,9 @@
         c.type = 'button'; c.dataset.day = d;
         if (now && d < t.d) c.classList.add('past');
         c.append(el('b', '', sums[d] >= 1e6 ? Math.round(sums[d] / 1e5) + ' k€' : round(sums[d]).replace(/\s/g, '')));
-        c.setAttribute('aria-label', `${d} ${title}, ${money(sums[d])}`);
+        const here = state.cats.filter(k => days[d].some(x => x.catId === k.id)), dots = el('em');
+        dots.append(...here.slice(0, 4).map(k => paint(el('i', 'dot'), k))); c.append(dots);
+        c.setAttribute('aria-label', [`${d} ${title}`, money(sums[d]), ...here.map(k => k.name)].join(', '));
         c.setAttribute('aria-pressed', String(picked === d));
       }
       cells.push(c);
@@ -198,12 +234,13 @@
   }
 
   function renderList(t) {
-    const rows = state.items.map(x => { const n = nextDate(x, t); return { x, n, k: dayNum(n.y, n.m, n.d) }; });
+    const rows = shown().map(x => { const n = nextDate(x, t); return { x, n, k: dayNum(n.y, n.m, n.d) }; });
     const sort = state.sort, now = dayNum(t.y, t.m, t.d);
     rows.sort((a, b) => (sort === 'amount' ? yearly(b.x) - yearly(a.x) : sort === 'date' ? a.k - b.k : 0) || byName(a.x, b.x));
     $('sort').value = sort;
     $('list').replaceChildren(...rows.map(({ x, n, k }) => row(x, relative(n, t), k - now <= 7)));
     $('empty').hidden = rows.length > 0;
+    $('empty').textContent = filter ? 'Aucune dépense dans cette catégorie.' : 'Aucune dépense pour l’instant. Ajoutez un loyer, un abonnement ou une assurance.';
     $('sort').parentElement.hidden = rows.length < 2;
   }
 
@@ -214,12 +251,12 @@
     $('toast-text').textContent = text; $('toast').hidden = false;
     clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true; }, 8000);
   }
-  function change(items, text) {
-    const previous = state.items; state.items = items;
+  function change(items, text, cats = state.cats) {
+    const previous = { items: state.items, cats: state.cats }; Object.assign(state, { items, cats });
     const ok = save(); render();
     toast(ok ? text : 'Enregistrement impossible sur cet appareil. Cette modification sera perdue à la fermeture.', previous);
   }
-  $('undo').onclick = () => { state.items = before; save(); render(); $('toast').hidden = true; };
+  $('undo').onclick = () => { Object.assign(state, before); save(); render(); $('toast').hidden = true; };
 
   /* ---------- Ajout, modification, suppression ---------- */
   let editing = null;
@@ -263,6 +300,17 @@
     $('error').textContent = text || '';
     if (id) $(id).focus();
   }
+  let chosen = null; // catégorie choisie dans le formulaire
+  function renderChoice() {
+    const add = el('button', 'chip manage', 'Nouvelle'); add.type = 'button'; add.setAttribute('aria-label', 'Nouvelle catégorie');
+    $('f-cat').replaceChildren(...state.cats.map(c => chip(c.name, c, c.id, chosen === c.id)), add);
+  }
+  $('f-cat').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cat === undefined) return editCat(null);
+    const id = b.dataset.cat; chosen = chosen === id ? null : id; renderChoice();
+    [...$('f-cat').children].find(x => x.dataset.cat === id)?.focus();
+  };
   function edit(item) {
     const t = today(); editing = item ? item.id : null;
     $('editor-title').textContent = item ? 'Modifier la dépense' : 'Nouvelle dépense';
@@ -272,6 +320,8 @@
     const weekly = item && FREQS[item.freq].w, a = item ? parse(item.date) : t;
     was = weekly ? 'w' : 'm';
     fields(weekly ? weekday(a) : a.d, item && !weekly ? nextDate(item, t).m : t.m);
+    chosen = item ? catOf(item)?.id || null : state.cats.some(c => c.id === filter) ? filter : null;
+    renderChoice();
     $('delete').hidden = !item;
     flag(); $('editor').showModal();
   }
@@ -283,7 +333,8 @@
     const name = $('f-name').value.trim(), amount = cents($('f-amount').value), freq = $('f-freq').value;
     if (!name) return flag('f-name', 'Donnez un intitulé à cette dépense.');
     if (!amount) return flag('f-amount', 'Entrez un prix supérieur à zéro, par exemple 29,99.');
-    const item = { id: editing || newId(), name, cents: amount, freq, date: anchor() };
+    const item = { id: editing || newId(), name, cents: amount, freq, date: anchor(), ...(chosen && { catId: chosen }) };
+    if (filter && filter !== (chosen || 'none')) filter = null; // la dépense enregistrée reste visible
     $('editor').close();
     change(editing ? state.items.map(x => x.id === editing ? item : x) : [...state.items, item], editing ? `${name} : modifié` : `${name} : ajouté`);
     navigator.storage?.persist?.().catch(() => {});
@@ -293,6 +344,60 @@
     $('editor').close(); change(state.items.filter(i => i !== x), `${x.name} : supprimé`);
   };
   $('clear-demo').onclick = () => change(state.items.filter(x => !x.demo), 'Exemples effacés');
+
+  /* ---------- Catégories ---------- */
+  let editingCat = null, color = 'blue';
+  $('c-color').append(...Object.entries(COLORS).map(([k, [label, hex]]) => {
+    const b = el('button'); b.type = 'button'; b.dataset.color = k; b.setAttribute('aria-label', label); b.style.setProperty('--cat', hex); return b;
+  }));
+  function pickColor(k) { color = k; for (const b of $('c-color').children) b.setAttribute('aria-pressed', String(b.dataset.color === k)); }
+  $('c-color').onclick = e => { const b = e.target.closest('button'); if (b) pickColor(b.dataset.color); };
+  function renderCats() {
+    $('cats-list').replaceChildren(...state.cats.map(c => {
+      const li = el('li'), b = el('button', 'edit'), n = state.items.filter(x => x.catId === c.id).length;
+      b.type = 'button'; b.dataset.cat = c.id; b.setAttribute('aria-label', `Modifier ${c.name}`); b.append(icon('pencil'));
+      li.append(paint(el('i', 'dot'), c), el('span', '', c.name), el('span', 'help', `${n} dépense${n > 1 ? 's' : ''}`), b); return li;
+    }));
+    $('cats-empty').hidden = state.cats.length > 0;
+  }
+  function catError(text) { $('cat-error').textContent = text; $('c-name').setAttribute('aria-invalid', String(!!text)); if (text) $('c-name').focus(); }
+  function editCat(c) {
+    editingCat = c ? c.id : null;
+    $('cat-title').textContent = c ? 'Modifier la catégorie' : 'Nouvelle catégorie';
+    $('c-name').value = c ? c.name : '';
+    pickColor(c ? c.color : Object.keys(COLORS).find(k => !state.cats.some(x => x.color === k)) || 'blue');
+    $('cat-delete').hidden = !c;
+    catError(''); $('cat-editor').showModal();
+  }
+  function catsChanged() { renderCats(); if ($('editor').open) renderChoice(); }
+  $('filter').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.cat === undefined) { renderCats(); return $('cats').showModal(); }
+    const id = b.dataset.cat; filter = id && filter !== id ? id : null; picked = null; render();
+    [...$('filter').children].find(x => x.dataset.cat === id)?.focus();
+  };
+  $('cats-list').onclick = e => { const b = e.target.closest('button'); if (b) editCat(state.cats.find(c => c.id === b.dataset.cat)); };
+  $('cat-add').onclick = () => editCat(null);
+  $('cats-close').onclick = () => $('cats').close();
+  $('cat-cancel').onclick = () => $('cat-editor').close();
+  $('cat-form').onsubmit = e => {
+    e.preventDefault();
+    const name = $('c-name').value.trim();
+    if (!name) return catError('Donnez un nom à cette catégorie.');
+    if (state.cats.some(c => c.id !== editingCat && plain(c.name) === plain(name))) return catError('Cette catégorie existe déjà.');
+    const c = { id: editingCat || newId(), name, color };
+    $('cat-editor').close();
+    if (!editingCat && $('editor').open) chosen = c.id;
+    change(state.items, `${name} : ${editingCat ? 'catégorie modifiée' : 'catégorie créée'}`, editingCat ? state.cats.map(x => x.id === c.id ? c : x) : [...state.cats, c]);
+    catsChanged();
+  };
+  // Supprimer une catégorie garde ses dépenses, qui passent sans catégorie.
+  $('cat-delete').onclick = () => {
+    const c = state.cats.find(x => x.id === editingCat);
+    $('cat-editor').close();
+    change(state.items.map(x => { if (x.catId !== c.id) return x; const { catId, ...rest } = x; return rest; }), `${c.name} : catégorie supprimée`, state.cats.filter(x => x !== c));
+    catsChanged();
+  };
 
   /* ---------- Navigation ---------- */
   const move = k => { const d = new Date(view.y, view.m + k, 1); view = { y: d.getFullYear(), m: d.getMonth() }; picked = null; renderMonth(today()); };
@@ -318,7 +423,7 @@
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) {
     const sw = navigator.serviceWorker, updating = !!sw.controller;
     // Nouvelle version prête : on recharge, sauf pendant une saisie.
-    sw.addEventListener('controllerchange', () => { if (updating && !$('editor').open) location.reload(); });
+    sw.addEventListener('controllerchange', () => { if (updating && !document.querySelector('dialog[open]')) location.reload(); });
     sw.register('sw.js').then(reg => {
       document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => {});
