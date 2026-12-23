@@ -1,32 +1,32 @@
 'use strict';
 {
   const KEY = 'depenses-recurrentes';
-  // Icône déduite de l'intitulé : la première règle qui correspond l'emporte.
+  // Icône et teinte (0 à 359) déduites de l'intitulé : la première règle qui correspond l'emporte.
   const ICONS = [
-    ['shield', /assur|mutuelle|prevoyance|\b(maif|macif|matmut|axa|maaf|gmf)\b/],
-    ['landmark', /impot|taxe|tresor|urssaf|\bcaf\b|banque|bancaire|cotisation/],
-    ['credit-card', /credit|\bpret\b|emprunt|carte|paypal|klarna|\balma\b/],
-    ['house', /loyer|logement|copropri|syndic|charges|garage|parking/],
-    ['droplet', /\beaux?\b|veolia|\bsuez\b/],
-    ['flame', /\bgaz\b|chauffage|\bfioul\b/],
-    ['zap', /electri|energie|\bedf\b|engie|enercoop|octopus/],
-    ['wifi', /internet|\bbox\b|fibre|wifi/],
-    ['cloud', /cloud|\bdrive\b|dropbox|google one|stockage|hebergement|microsoft|office|adobe|chatgpt|claude/],
-    ['music', /musi|spotify|deezer|tidal|audible|podcast/],
-    ['tv', /streaming|video|netflix|disney|canal|prime|youtube|paramount|crunchyroll|cinema|\btele\b|\btv\b/],
-    ['gamepad-2', /\bjeux?\b|playstation|xbox|nintendo|\bsteam\b/],
-    ['smartphone', /mobile|forfait|telephon|orange|\bsfr\b|\bfree\b|bouygues|sosh|\bred\b/],
-    ['dumbbell', /sport|\bgym|fitness|basic.?fit|yoga|piscine|\bclub\b/],
-    ['train-front', /navigo|\btrain\b|sncf|metro|\bbus\b|\btram|transport|velo/],
-    ['car', /auto|voiture|essence|carburant|peage|\bmoto\b|\bloa\b|\blld\b/],
-    ['baby', /creche|nounou|assmat|assistante maternelle|garde|\bbebe\b/],
-    ['graduation-cap', /ecole|cantine|cours|scolar|etude|formation|universit/],
-    ['heart-pulse', /sante|medecin|pharmacie|dentiste|lentilles|\bpsy|\bkine/],
-    ['paw-print', /\bchat\b|\bchien\b|veterinaire|croquettes|animal/],
-    ['newspaper', /journal|presse|magazine|le monde|mediapart|liberation|figaro/],
+    ['shield', 228, /assur|mutuelle|prevoyance|\b(maif|macif|matmut|axa|maaf|gmf)\b/],
+    ['landmark', 246, /impot|taxe|tresor|urssaf|\bcaf\b|banque|bancaire|cotisation/],
+    ['credit-card', 278, /credit|\bpret\b|emprunt|carte|paypal|klarna|\balma\b/],
+    ['house', 150, /loyer|logement|copropri|syndic|charges|garage|parking/],
+    ['droplet', 200, /\beaux?\b|veolia|\bsuez\b/],
+    ['flame', 14, /\bgaz\b|chauffage|\bfioul\b/],
+    ['zap', 44, /electri|energie|\bedf\b|engie|enercoop|octopus/],
+    ['wifi', 168, /internet|\bbox\b|fibre|wifi/],
+    ['cloud', 213, /cloud|\bdrive\b|dropbox|google one|stockage|hebergement|microsoft|office|adobe|chatgpt|claude/],
+    ['music', 125, /musi|spotify|deezer|tidal|audible|podcast/],
+    ['tv', 0, /streaming|video|netflix|disney|canal|prime|youtube|paramount|crunchyroll|cinema|\btele\b|\btv\b/],
+    ['gamepad-2', 262, /\bjeux?\b|playstation|xbox|nintendo|\bsteam\b/],
+    ['smartphone', 30, /mobile|forfait|telephon|orange|\bsfr\b|\bfree\b|bouygues|sosh|\bred\b/],
+    ['dumbbell', 348, /sport|\bgym|fitness|basic.?fit|yoga|piscine|\bclub\b/],
+    ['train-front', 100, /navigo|\btrain\b|sncf|metro|\bbus\b|\btram|transport|velo/],
+    ['car', 185, /auto|voiture|essence|carburant|peage|\bmoto\b|\bloa\b|\blld\b/],
+    ['baby', 315, /creche|nounou|assmat|assistante maternelle|garde|\bbebe\b/],
+    ['graduation-cap', 60, /ecole|cantine|cours|scolar|etude|formation|universit/],
+    ['heart-pulse', 332, /sante|medecin|pharmacie|dentiste|lentilles|\bpsy|\bkine/],
+    ['paw-print', 80, /\bchat\b|\bchien\b|veterinaire|croquettes|animal/],
+    ['newspaper', 295, /journal|presse|magazine|le monde|mediapart|liberation|figaro/],
   ];
   const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const iconOf = name => (ICONS.find(([, re]) => re.test(plain(name))) || ['repeat'])[0];
+  const iconOf = name => (ICONS.find(([, , re]) => re.test(plain(name))) || ['repeat', null]);
   // Couleurs des catégories : toutes lisibles avec une icône blanche.
   const COLORS = {
     blue: ['Bleu', '#2563eb'], orange: ['Orange', '#c2560c'], green: ['Vert', '#2e7d32'], pink: ['Rose', '#d12f7a'],
@@ -163,17 +163,16 @@
     svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
     use.setAttribute('href', '#i-' + name); svg.append(use); return svg;
   }
-  // Une ligne : icône, intitulé, prix, détail discret, bouton modifier.
+  // Une ligne : icône, intitulé, prix, détail discret. La toucher ouvre le formulaire.
   function row(x, when, soon) {
-    const li = el('li'), b = el('button', 'edit'), mark = el('span', 'mark'), c = catOf(x);
-    const detail = el('span', 'd');
-    if (c) { paint(mark, c).classList.add('has'); detail.append(el('b', '', c.name)); }
-    if (c && when) detail.append(' · ');
-    detail.append(el('span', soon ? 'soon' : '', when));
-    mark.append(icon(iconOf(x.name)));
-    b.type = 'button'; b.dataset.id = x.id; b.setAttribute('aria-label', `Modifier ${x.name}`); b.append(icon('pencil'));
-    li.append(mark, el('span', 'n', x.name), el('span', 'a', money(x.cents)), detail, el('span', 'f', FREQS[x.freq].short), b);
-    return li;
+    const li = el('li'), b = el('button'), mark = el('span', 'mark'), detail = el('span', 'd'), c = catOf(x), [name, hue] = iconOf(x.name);
+    mark.append(icon(name));
+    if (hue !== null) { mark.classList.add('tinted'); mark.style.setProperty('--hue', hue); }
+    if (c) detail.append(paint(el('b', 'tag', c.name), c));
+    if (when) detail.append(el('span', soon ? 'soon' : '', when));
+    b.type = 'button'; b.dataset.id = x.id; b.title = 'Modifier';
+    b.append(mark, el('span', 'n', x.name), el('span', 'a', money(x.cents)), detail, el('span', 'f', FREQS[x.freq].short));
+    li.append(b); return li;
   }
 
   function render() {
@@ -354,9 +353,9 @@
   $('c-color').onclick = e => { const b = e.target.closest('button'); if (b) pickColor(b.dataset.color); };
   function renderCats() {
     $('cats-list').replaceChildren(...state.cats.map(c => {
-      const li = el('li'), b = el('button', 'edit'), n = state.items.filter(x => x.catId === c.id).length;
-      b.type = 'button'; b.dataset.cat = c.id; b.setAttribute('aria-label', `Modifier ${c.name}`); b.append(icon('pencil'));
-      li.append(paint(el('i', 'dot'), c), el('span', '', c.name), el('span', 'help', `${n} dépense${n > 1 ? 's' : ''}`), b); return li;
+      const li = el('li'), b = el('button'), n = state.items.filter(x => x.catId === c.id).length;
+      b.type = 'button'; b.dataset.cat = c.id; b.title = 'Modifier';
+      b.append(paint(el('i', 'dot'), c), el('span', '', c.name), el('span', 'help', `${n} dépense${n > 1 ? 's' : ''}`)); li.append(b); return li;
     }));
     $('cats-empty').hidden = state.cats.length > 0;
   }
