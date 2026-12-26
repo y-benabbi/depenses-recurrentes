@@ -1,5 +1,5 @@
 // Changer VERSION à chaque modification d'un fichier de l'application.
-const VERSION = 'v6';
+const VERSION = 'v7';
 const PREFIX = 'depenses-recurrentes-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'figtree.woff2', 'manifest.webmanifest',

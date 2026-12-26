@@ -163,6 +163,12 @@
     svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
     use.setAttribute('href', '#i-' + name); svg.append(use); return svg;
   }
+  // Prix avec des centimes plus discrets.
+  function price(c) {
+    const m = money(c), i = m.search(/[,\s\u00a0\u202f](?=\d\d\s*€$|€$)/), p = el('span', 'a');
+    if (i < 0) p.textContent = m; else p.append(m.slice(0, i), el('small', '', m.slice(i)));
+    return p;
+  }
   // Une ligne : icône, intitulé, prix, détail discret. La toucher ouvre le formulaire.
   function row(x, when, soon) {
     const li = el('li'), b = el('button'), mark = el('span', 'mark'), detail = el('span', 'd'), c = catOf(x);
@@ -171,7 +177,7 @@
     if (c && when) detail.append(' · ');
     if (when) detail.append(el('span', soon ? 'soon' : '', when));
     b.type = 'button'; b.dataset.id = x.id; b.title = 'Modifier';
-    b.append(mark, el('span', 'n', x.name), el('span', 'a', money(x.cents)), detail, el('span', 'f', FREQS[x.freq].short));
+    b.append(mark, el('span', 'n', x.name), price(x.cents), detail, el('span', 'f', FREQS[x.freq].short));
     li.append(b); return li;
   }
 
@@ -246,16 +252,24 @@
   /* ---------- Message avec annulation ---------- */
   let timer, before;
   function toast(text, previous) {
-    before = previous; $('undo').hidden = !previous;
+    before = previous; $('undo').textContent = 'Annuler'; $('undo').hidden = !previous;
     $('toast-text').textContent = text; $('toast').hidden = false;
     clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true; }, 8000);
   }
   function change(items, text, cats = state.cats) {
     const previous = { items: state.items, cats: state.cats }; Object.assign(state, { items, cats });
     const ok = save(); render();
-    toast(ok ? text : 'Enregistrement impossible sur cet appareil. Cette modification sera perdue à la fermeture.', previous);
+    if (ok) toast(text, previous); else failed();
   }
-  $('undo').onclick = () => { Object.assign(state, before); save(); render(); $('toast').hidden = true; };
+  // L'appareil a refusé l'enregistrement : la modification reste à l'écran, on propose de réessayer.
+  function failed() {
+    toast('Pas encore enregistré. Votre téléphone manque peut-être de place.', true);
+    clearTimeout(timer); $('undo').textContent = 'Réessayer';
+  }
+  $('undo').onclick = () => {
+    if (before === true) { if (save()) toast('C’est enregistré'); else failed(); return; }
+    Object.assign(state, before); save(); render(); $('toast').hidden = true;
+  };
 
   // Le titre reçoit le focus à l'ouverture : aucun champ n'est sélectionné, le clavier reste fermé.
   function open(id) { const d = $(id); d.showModal(); d.querySelector('h2').focus({ preventScroll: true }); d.scrollTop = 0; }
@@ -297,9 +311,11 @@
     if (!/^\d{1,7}(\.\d{1,2})?$/.test(v)) return null;
     return Math.round(Number(v) * 100) || null;
   }
-  function flag(id, text) {
+  function explain(node, title, text) { node.replaceChildren(...(title ? [el('strong', '', title), el('span', '', text)] : [])); }
+  function flag(id, title, text) {
     for (const i of ['f-name', 'f-amount']) $(i).setAttribute('aria-invalid', String(i === id));
-    $('error').textContent = text || '';
+    explain($('error'), title, text);
+    if (id) $(id).after($('error'));
     if (id) $(id).focus();
   }
   let chosen = null; // catégorie choisie dans le formulaire
@@ -333,8 +349,8 @@
   $('form').onsubmit = e => {
     e.preventDefault();
     const name = $('f-name').value.trim(), amount = cents($('f-amount').value), freq = $('f-freq').value;
-    if (!name) return flag('f-name', 'Donnez un intitulé à cette dépense.');
-    if (!amount) return flag('f-amount', 'Entrez un prix supérieur à zéro, par exemple 29,99.');
+    if (!name) return flag('f-name', 'Il manque l’intitulé', 'Un mot suffit pour la reconnaître, par exemple Loyer.');
+    if (!amount) return flag('f-amount', $('f-amount').value.trim() ? 'Ce prix n’est pas lisible' : 'Il manque le prix', 'Écrivez un montant comme 29,99.');
     const item = { id: editing || newId(), name, cents: amount, freq, date: anchor(), ...(chosen && { catId: chosen }) };
     if (filter && filter !== (chosen || 'none')) filter = null; // la dépense enregistrée reste visible
     $('editor').close();
@@ -362,7 +378,7 @@
     }));
     $('cats-empty').hidden = state.cats.length > 0;
   }
-  function catError(text) { $('cat-error').textContent = text; $('c-name').setAttribute('aria-invalid', String(!!text)); if (text) $('c-name').focus(); }
+  function catError(title, text) { explain($('cat-error'), title, text); $('c-name').after($('cat-error')); $('c-name').setAttribute('aria-invalid', String(!!title)); if (title) $('c-name').focus(); }
   function editCat(c) {
     editingCat = c ? c.id : null;
     $('cat-title').textContent = c ? 'Modifier la catégorie' : 'Nouvelle catégorie';
@@ -385,8 +401,8 @@
   $('cat-form').onsubmit = e => {
     e.preventDefault();
     const name = $('c-name').value.trim();
-    if (!name) return catError('Donnez un nom à cette catégorie.');
-    if (state.cats.some(c => c.id !== editingCat && plain(c.name) === plain(name))) return catError('Cette catégorie existe déjà.');
+    if (!name) return catError('Il manque le nom', 'Par exemple Maison ou Loisirs.');
+    if (state.cats.some(c => c.id !== editingCat && plain(c.name) === plain(name))) return catError('Vous avez déjà cette catégorie', 'Choisissez un autre nom pour les distinguer.');
     const c = { id: editingCat || newId(), name, color };
     $('cat-editor').close();
     if (!editingCat && $('editor').open) chosen = c.id;
@@ -414,6 +430,10 @@
   $('sort').onchange = e => { state.sort = e.target.value; save(); render(); };
 
   /* ---------- Démarrage ---------- */
+  const network = () => { $('net').hidden = navigator.onLine; };
+  addEventListener('online', network); addEventListener('offline', network); network();
+  // Sans cet écouteur, Safari sur iPhone n'affiche pas l'état « appuyé » des boutons.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   let last = JSON.stringify(today());
   document.addEventListener('visibilitychange', () => {
     const d = JSON.stringify(today());
