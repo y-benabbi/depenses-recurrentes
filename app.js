@@ -137,6 +137,154 @@
     return canSave;
   }
 
+  /* ---------- Animations ---------- */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const EASE = 'cubic-bezier(.2,.8,.2,1)', TIME = 340;
+  const play = (node, frames, options) => node.animate(frames, { duration: TIME, easing: EASE, fill: 'backwards', ...options });
+  const seen = node => node.getClientRects().length > 0;
+  const keyOf = node => node.dataset.key || node.id || node;
+
+  // Position, couleurs et contenu des enfants visibles d'un bloc, avant une mise à jour.
+  function snapshot(group) {
+    if (!group || !seen(group)) return null;
+    const box = group.getBoundingClientRect(), kids = new Map();
+    for (const node of group.children) {
+      if (node.dataset.ghost || !seen(node)) continue;
+      const r = node.getBoundingClientRect();
+      kids.set(keyOf(node), {
+        node, copy: node.dataset.key && node.id ? node.cloneNode(true) : null, x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height,
+        parts: parts(node).map(p => { const c = getComputedStyle(p); return { bg: c.backgroundColor, ink: c.color, html: p.innerHTML }; }),
+      });
+    }
+    return { key: keyOf(group), kids };
+  }
+  // Éléments dont on anime la couleur ou le contenu.
+  const parts = node => node.matches('li') ? [...node.querySelectorAll('button > *')] : node.matches('button, span, h2, h3, .month-sum, .empty') ? [node] : [];
+
+  // Laisse un élément disparu s'effacer là où il était.
+  function leave(group, old, slide, delay) {
+    const node = old.copy || (old.node.isConnected ? old.node.cloneNode(true) : old.node);
+    node.hidden = false; node.inert = true; node.dataset.ghost = '1'; node.setAttribute('aria-hidden', 'true');
+    node.style.cssText += `;position:absolute;margin:0;left:${old.x}px;top:${old.y}px;width:${old.w}px;height:${old.h}px;pointer-events:none`;
+    group.append(node);
+    const x = slide && node.matches('section, #cal') ? -slide * 36 : 0;
+    play(node, [{ opacity: 1 }, { opacity: 0, transform: x ? `translateX(${x}px)` : 'scale(.96)' }], { duration: 220, delay }).finished.catch(() => {}).then(() => node.remove());
+  }
+
+  // Applique une mise à jour, puis anime ce qui est apparu, parti, déplacé ou modifié.
+  function motion(update, groups, { grow = [], slide = 0, delay = 0 } = {}) {
+    if (calm.matches || !document.body.animate) return update();
+    const before = groups.map(snapshot), sizes = grow.map(g => seen(g) ? g.getBoundingClientRect().height : 0);
+    update();
+    const after = grow.map(g => seen(g) ? g.offsetHeight : 0);
+    grow.forEach((g, i) => { if (sizes[i] && after[i] && Math.abs(sizes[i] - after[i]) > 1) play(g, [{ height: sizes[i] + 'px' }, { height: after[i] + 'px' }], { delay }); });
+    groups.forEach((group, i) => {
+      const old = before[i]; if (!old || !seen(group) || keyOf(group) !== old.key) return;
+      const box = group.getBoundingClientRect();
+      const now = [...group.children].filter(n => !n.dataset.ghost && seen(n)).map(n => ({ n, r: n.getBoundingClientRect() }));
+      for (const { n, r } of now) {
+        const was = old.kids.get(keyOf(n));
+        if (!was) {
+          const from = slide && n.matches('section, #cal') ? `translateX(${slide * 36}px)` : 'translateY(10px) scale(.97)';
+          play(n, [{ opacity: 0, transform: from }, { opacity: 1, transform: 'none' }], { delay }); continue;
+        }
+        const dx = was.x - (r.left - box.left), dy = was.y - (r.top - box.top);
+        if (Math.abs(dx) > .5 || Math.abs(dy) > .5) play(n, [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { delay });
+        parts(n).forEach((p, j) => {
+          const w = was.parts[j]; if (!w) return;
+          const c = getComputedStyle(p);
+          if (w.bg !== c.backgroundColor || w.ink !== c.color) play(p, [{ backgroundColor: w.bg, color: w.ink }, { backgroundColor: c.backgroundColor, color: c.color }], { delay });
+          if (w.html !== p.innerHTML) play(p, [{ opacity: 0 }, { opacity: 1 }], { delay });
+        });
+      }
+      const kept = new Set(now.map(({ n }) => keyOf(n)));
+      for (const [key, k] of old.kids) if (!kept.has(key)) leave(group, k, slide, delay);
+    });
+  }
+
+  // Fait défiler un montant de sa valeur affichée vers la nouvelle.
+  let counting = 0, amount = null;
+  function count(node, to) {
+    const from = amount; cancelAnimationFrame(counting); amount = to;
+    if (from === null || from === to || calm.matches) { node.textContent = round(to); return; }
+    const start = performance.now();
+    const step = t => {
+      const p = Math.min(1, Math.max(0, (t - start) / 500)), v = from + (to - from) * (1 - (1 - p) ** 3);
+      amount = p < 1 ? v : to; node.textContent = round(amount);
+      if (p < 1) counting = requestAnimationFrame(step); else amount = to;
+    };
+    counting = requestAnimationFrame(step);
+  }
+
+  /* ---------- Formulaires en volet ---------- */
+  // La page derrière reste immobile tant qu'un volet est ouvert.
+  let scrollY0 = null;
+  function lock() {
+    if (scrollY0 !== null) return;
+    scrollY0 = scrollY; document.body.style.top = -scrollY0 + 'px'; document.body.classList.add('locked');
+  }
+  function unlock() {
+    if (scrollY0 === null || document.querySelector('dialog[open]')) return;
+    document.body.classList.remove('locked'); document.body.style.top = '';
+    scrollTo(0, scrollY0); scrollY0 = null;
+  }
+  const narrow = matchMedia('(max-width: 600px)');
+  const away = () => narrow.matches ? 'translateY(100%)' : 'translateY(28px)';
+  const leaving = new Map();
+  function finish(d) {
+    leaving.get(d)?.cancel(); leaving.delete(d);
+    if (d.open) d.close();
+    d.inert = false; d.style.transform = ''; d.classList.remove('dragging'); unlock();
+  }
+  // Le titre reçoit le focus à l'ouverture : aucun champ n'est sélectionné, le clavier reste fermé.
+  function open(id) {
+    const d = $(id); if (leaving.has(d)) finish(d);
+    lock(); d.style.setProperty('--dim', 0); d.showModal();
+    d.querySelector('h2').focus({ preventScroll: true }); d.scrollTop = 0;
+    if (!calm.matches) play(d, [{ transform: away(), opacity: narrow.matches ? 1 : 0 }, { transform: 'none', opacity: 1 }], { duration: 380 });
+    d.getBoundingClientRect(); d.style.setProperty('--dim', 1);
+  }
+  function close(id) {
+    const d = $(id); if (!d.open || leaving.has(d)) return;
+    if (calm.matches) return finish(d);
+    d.inert = true; d.classList.remove('dragging'); d.style.setProperty('--dim', 0);
+    const a = d.animate([{ transform: d.style.transform || 'none', opacity: 1 }, { transform: away(), opacity: narrow.matches ? 1 : 0 }], { duration: 260, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'forwards' });
+    leaving.set(d, a); a.onfinish = () => { if (leaving.get(d) === a) finish(d); };
+  }
+  for (const d of document.querySelectorAll('dialog')) {
+    d.addEventListener('cancel', e => { e.preventDefault(); close(d.id); });
+    d.addEventListener('close', () => { if (!d.open) finish(d); });
+    // Glisser vers le bas : le volet suit le doigt, puis se ferme ou revient en place.
+    let start = null;
+    d.addEventListener('touchstart', e => {
+      const t = e.touches[0];
+      start = e.touches.length === 1 && narrow.matches && !leaving.has(d) && d.scrollTop <= 0 ? { x: t.clientX, y: t.clientY, pull: 0, drag: false, trail: [] } : null;
+    }, { passive: true });
+    d.addEventListener('touchmove', e => {
+      if (!start) return;
+      const t = e.touches[0], dx = t.clientX - start.x, dy = t.clientY - start.y;
+      if (!start.drag && (dy < 0 || Math.abs(dx) > Math.abs(dy))) { if (Math.hypot(dx, dy) > 6) start = null; return; }
+      if (e.cancelable) e.preventDefault();
+      if (!start.drag) { if (dy < 6) return; start.drag = true; start.y += 6; d.classList.add('dragging'); }
+      start.pull = Math.max(0, t.clientY - start.y);
+      start.trail.push([e.timeStamp, start.pull]); if (start.trail.length > 5) start.trail.shift();
+      d.style.transform = `translateY(${start.pull}px)`;
+      d.style.setProperty('--dim', Math.max(0, 1 - start.pull / d.offsetHeight));
+    }, { passive: false });
+    const drop = e => {
+      if (!start?.drag) { start = null; return; }
+      const { pull, trail } = start, [t0, p0] = trail[0], recent = e.timeStamp - trail.at(-1)[0] < 80;
+      const speed = recent ? (pull - p0) / Math.max(1, trail.at(-1)[0] - t0) : 0;
+      start = null;
+      if (e.type === 'touchend' && (pull > Math.min(110, d.offsetHeight / 3) || (speed > .5 && pull > 24))) return close(d.id);
+      d.classList.remove('dragging'); d.style.transform = ''; d.style.setProperty('--dim', 1);
+      if (!calm.matches) play(d, [{ transform: `translateY(${pull}px)` }, { transform: 'none' }]);
+    };
+    d.addEventListener('touchend', drop); d.addEventListener('touchcancel', drop);
+  }
+  // Mise à jour animée à l'intérieur d'un volet.
+  const inSheet = (id, update) => motion(update, [...$(id).querySelectorAll('form, .when, #f-cat, #cats-list')], { grow: [$(id)] });
+
   /* ---------- Affichage ---------- */
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
   let view = today(), picked = null, filter = null; // filter : null, 'none' ou l'identifiant d'une catégorie
@@ -144,7 +292,7 @@
   const shown = () => !filter ? state.items : state.items.filter(x => filter === 'none' ? !catOf(x) : x.catId === filter);
   const paint = (node, c) => { if (c) node.style.setProperty('--cat', COLORS[c.color][1]); return node; };
   function chip(label, c, id, on) {
-    const b = el('button', 'chip'); b.type = 'button'; b.dataset.cat = id; b.setAttribute('aria-pressed', String(on));
+    const b = el('button', 'chip'); b.type = 'button'; b.dataset.cat = id; b.dataset.key = 'c' + id; b.setAttribute('aria-pressed', String(on));
     if (c) b.append(paint(el('i', 'dot'), c));
     b.append(el('span', '', label)); return b;
   }
@@ -176,17 +324,27 @@
     if (c) { paint(mark, c).classList.add('has'); detail.append(el('b', '', c.name)); }
     if (c && when) detail.append(' · ');
     if (when) detail.append(el('span', soon ? 'soon' : '', when));
-    b.type = 'button'; b.dataset.id = x.id; b.title = 'Modifier';
+    li.dataset.key = x.id; b.type = 'button'; b.dataset.id = x.id; b.title = 'Modifier';
     b.append(mark, el('span', 'n', x.name), price(x.cents), detail, el('span', 'f', FREQS[x.freq].short));
     li.append(b); return li;
   }
 
-  function render() {
+  const main = document.querySelector('main');
+  const blocks = () => [main, $('all'), $('calendar'), $('filter'), $('list'), $('cal'), $('day')];
+  const cards = () => [$('list'), $('cal'), $('day'), $('filter')];
+  let started = false;
+  function render(slide = 0) {
+    if (!started) { started = true; return draw(); }
+    motion(draw, blocks(), { grow: cards(), slide, delay: leaving.size ? 140 : 0 });
+  }
+  const month = (slide = 0) => motion(() => renderMonth(today()), blocks(), { grow: cards(), slide });
+
+  function draw() {
     const t = today();
     if (filter === 'none' ? state.items.every(catOf) : !state.cats.some(c => c.id === filter)) filter = null;
     const items = shown();
     const total = items.reduce((s, x) => s + yearly(x), 0);
-    $('avg').textContent = round(total / 12);
+    count($('avg'), total / 12);
     $('year').textContent = items.length ? `${round(total)} par an` : 'Rien d’enregistré';
     $('demo').hidden = !state.items.some(x => x.demo);
     const isCal = state.view === 'calendar';
@@ -198,7 +356,7 @@
   }
 
   function renderFilter() {
-    const manage = el('button', 'chip manage', 'Gérer'); manage.type = 'button'; manage.setAttribute('aria-label', 'Gérer les catégories');
+    const manage = el('button', 'chip manage', 'Gérer'); manage.type = 'button'; manage.dataset.key = 'manage'; manage.setAttribute('aria-label', 'Gérer les catégories');
     const some = state.items.some(catOf), none = some && !state.items.every(catOf);
     $('filter').replaceChildren(chip('Tout', null, '', !filter), ...state.cats.map(c => chip(c.name, c, c.id, filter === c.id)),
       ...(none ? [chip('Sans catégorie', null, 'none', filter === 'none')] : []), manage);
@@ -214,9 +372,9 @@
     $('month-sum').textContent = !sum ? 'Aucun prélèvement' : now ? (left ? `${money(sum)} ce mois-ci, dont ${money(left)} encore à venir` : `${money(sum)} ce mois-ci, plus rien à venir`) : `${money(sum)} prévus`;
 
     const cells = [];
-    for (let i = (new Date(y, m, 1).getDay() + 6) % 7; i > 0; i--) { const s = el('span'); s.setAttribute('aria-hidden', 'true'); cells.push(s); }
+    for (let i = (new Date(y, m, 1).getDay() + 6) % 7; i > 0; i--) { const s = el('span'); s.setAttribute('aria-hidden', 'true'); s.dataset.key = 'v' + i; cells.push(s); }
     for (let d = 1; d <= n; d++) {
-      const c = el(sums[d] ? 'button' : 'span', '', String(d));
+      const c = el(sums[d] ? 'button' : 'span', '', String(d)); c.dataset.key = 'd' + d;
       if (now && d === t.d) c.classList.add('today');
       if (sums[d]) {
         c.type = 'button'; c.dataset.day = d;
@@ -229,7 +387,7 @@
       }
       cells.push(c);
     }
-    $('cal').replaceChildren(...cells);
+    $('cal').replaceChildren(...cells); $('cal').dataset.key = `${y}-${m}`;
 
     if (picked && !sums[picked]) picked = null;
     $('day-title').textContent = picked ? new Date(y, m, picked).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -250,11 +408,17 @@
   }
 
   /* ---------- Message avec annulation ---------- */
-  let timer, before;
+  let timer, before, fading;
+  function hideToast() {
+    if (calm.matches) { $('toast').hidden = true; return; }
+    fading = play($('toast'), [{ opacity: 1 }, { opacity: 0, transform: 'translateY(24px) scale(.96)' }], { duration: 220 });
+    fading.onfinish = () => { $('toast').hidden = true; };
+  }
   function toast(text, previous) {
     before = previous; $('undo').textContent = 'Annuler'; $('undo').hidden = !previous;
-    $('toast-text').textContent = text; $('toast').hidden = false;
-    clearTimeout(timer); timer = setTimeout(() => { $('toast').hidden = true; }, 8000);
+    $('toast-text').textContent = text; $('toast').hidden = false; fading?.cancel();
+    if (!calm.matches) play($('toast'), [{ opacity: 0, transform: 'translateY(24px) scale(.96)' }, { opacity: 1, transform: 'none' }]);
+    clearTimeout(timer); timer = setTimeout(hideToast, 8000);
   }
   function change(items, text, cats = state.cats) {
     const previous = { items: state.items, cats: state.cats }; Object.assign(state, { items, cats });
@@ -268,11 +432,8 @@
   }
   $('undo').onclick = () => {
     if (before === true) { if (save()) toast('C’est enregistré'); else failed(); return; }
-    Object.assign(state, before); save(); render(); $('toast').hidden = true;
+    Object.assign(state, before); save(); render(); clearTimeout(timer); hideToast();
   };
-
-  // Le titre reçoit le focus à l'ouverture : aucun champ n'est sélectionné, le clavier reste fermé.
-  function open(id) { const d = $(id); d.showModal(); d.querySelector('h2').focus({ preventScroll: true }); d.scrollTop = 0; }
 
   /* ---------- Ajout, modification, suppression ---------- */
   let editing = null;
@@ -302,9 +463,9 @@
   let was = '';
   $('f-freq').onchange = () => {
     const f = FREQS[$('f-freq').value], t = today(), kind = f.w ? 'w' : 'm';
-    fields(kind === was ? Number($('f-day').value) : f.w ? weekday(t) : t.d); was = kind;
+    inSheet('editor', () => fields(kind === was ? Number($('f-day').value) : f.w ? weekday(t) : t.d)); was = kind;
   };
-  $('f-month').onchange = () => fields(Number($('f-day').value));
+  $('f-month').onchange = () => inSheet('editor', () => fields(Number($('f-day').value)));
   // Accepte « 29,99 », « 1 250 » ou « 29.99 € ».
   function cents(s) {
     const v = s.replace(/[\s€]/g, '').replace(',', '.');
@@ -314,19 +475,18 @@
   function explain(node, title, text) { node.replaceChildren(...(title ? [el('strong', '', title), el('span', '', text)] : [])); }
   function flag(id, title, text) {
     for (const i of ['f-name', 'f-amount']) $(i).setAttribute('aria-invalid', String(i === id));
-    explain($('error'), title, text);
-    if (id) $(id).after($('error'));
+    inSheet('editor', () => { explain($('error'), title, text); if (id) $(id).after($('error')); });
     if (id) $(id).focus();
   }
   let chosen = null; // catégorie choisie dans le formulaire
   function renderChoice() {
-    const add = el('button', 'chip manage', 'Nouvelle'); add.type = 'button'; add.setAttribute('aria-label', 'Nouvelle catégorie');
+    const add = el('button', 'chip manage', 'Nouvelle'); add.type = 'button'; add.dataset.key = 'manage'; add.setAttribute('aria-label', 'Nouvelle catégorie');
     $('f-cat').replaceChildren(...state.cats.map(c => chip(c.name, c, c.id, chosen === c.id)), add);
   }
   $('f-cat').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.cat === undefined) return editCat(null);
-    const id = b.dataset.cat; chosen = chosen === id ? null : id; renderChoice();
+    const id = b.dataset.cat; chosen = chosen === id ? null : id; inSheet('editor', renderChoice);
     [...$('f-cat').children].find(x => x.dataset.cat === id)?.focus();
   };
   function edit(item) {
@@ -344,7 +504,7 @@
     flag(); open('editor');
   }
   $('add').onclick = () => edit();
-  $('cancel').onclick = () => $('editor').close();
+  $('cancel').onclick = () => close('editor');
   $('list').onclick = $('day').onclick = e => { const b = e.target.closest('button'); if (b) edit(state.items.find(x => x.id === b.dataset.id)); };
   $('form').onsubmit = e => {
     e.preventDefault();
@@ -353,13 +513,13 @@
     if (!amount) return flag('f-amount', $('f-amount').value.trim() ? 'Ce prix n’est pas lisible' : 'Il manque le prix', 'Écrivez un montant comme 29,99.');
     const item = { id: editing || newId(), name, cents: amount, freq, date: anchor(), ...(chosen && { catId: chosen }) };
     if (filter && filter !== (chosen || 'none')) filter = null; // la dépense enregistrée reste visible
-    $('editor').close();
+    close('editor');
     change(editing ? state.items.map(x => x.id === editing ? item : x) : [...state.items, item], editing ? `${name} : modifié` : `${name} : ajouté`);
     navigator.storage?.persist?.().catch(() => {});
   };
   $('delete').onclick = () => {
     const x = state.items.find(i => i.id === editing);
-    $('editor').close(); change(state.items.filter(i => i !== x), `${x.name} : supprimé`);
+    close('editor'); change(state.items.filter(i => i !== x), `${x.name} : supprimé`);
   };
   $('clear-demo').onclick = () => change(state.items.filter(x => !x.demo), 'Exemples effacés');
 
@@ -373,12 +533,12 @@
   function renderCats() {
     $('cats-list').replaceChildren(...state.cats.map(c => {
       const li = el('li'), b = el('button'), n = state.items.filter(x => x.catId === c.id).length;
-      b.type = 'button'; b.dataset.cat = c.id; b.title = 'Modifier';
+      li.dataset.key = c.id; b.type = 'button'; b.dataset.cat = c.id; b.title = 'Modifier';
       b.append(paint(el('i', 'dot'), c), el('span', '', c.name), el('span', 'help', `${n} dépense${n > 1 ? 's' : ''}`)); li.append(b); return li;
     }));
     $('cats-empty').hidden = state.cats.length > 0;
   }
-  function catError(title, text) { explain($('cat-error'), title, text); $('c-name').after($('cat-error')); $('c-name').setAttribute('aria-invalid', String(!!title)); if (title) $('c-name').focus(); }
+  function catError(title, text) { inSheet('cat-editor', () => { explain($('cat-error'), title, text); $('c-name').after($('cat-error')); }); $('c-name').setAttribute('aria-invalid', String(!!title)); if (title) $('c-name').focus(); }
   function editCat(c) {
     editingCat = c ? c.id : null;
     $('cat-title').textContent = c ? 'Modifier la catégorie' : 'Nouvelle catégorie';
@@ -387,7 +547,7 @@
     $('cat-delete').hidden = !c;
     catError(''); open('cat-editor');
   }
-  function catsChanged() { renderCats(); if ($('editor').open) renderChoice(); }
+  function catsChanged() { inSheet('cats', renderCats); if ($('editor').open) inSheet('editor', renderChoice); }
   $('filter').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.cat === undefined) { renderCats(); return open('cats'); }
@@ -396,15 +556,15 @@
   };
   $('cats-list').onclick = e => { const b = e.target.closest('button'); if (b) editCat(state.cats.find(c => c.id === b.dataset.cat)); };
   $('cat-add').onclick = () => editCat(null);
-  $('cats-close').onclick = () => $('cats').close();
-  $('cat-cancel').onclick = () => $('cat-editor').close();
+  $('cats-close').onclick = () => close('cats');
+  $('cat-cancel').onclick = () => close('cat-editor');
   $('cat-form').onsubmit = e => {
     e.preventDefault();
     const name = $('c-name').value.trim();
     if (!name) return catError('Il manque le nom', 'Par exemple Maison ou Loisirs.');
     if (state.cats.some(c => c.id !== editingCat && plain(c.name) === plain(name))) return catError('Vous avez déjà cette catégorie', 'Choisissez un autre nom pour les distinguer.');
     const c = { id: editingCat || newId(), name, color };
-    $('cat-editor').close();
+    close('cat-editor');
     if (!editingCat && $('editor').open) chosen = c.id;
     change(state.items, `${name} : ${editingCat ? 'catégorie modifiée' : 'catégorie créée'}`, editingCat ? state.cats.map(x => x.id === c.id ? c : x) : [...state.cats, c]);
     catsChanged();
@@ -412,26 +572,30 @@
   // Supprimer une catégorie garde ses dépenses, qui passent sans catégorie.
   $('cat-delete').onclick = () => {
     const c = state.cats.find(x => x.id === editingCat);
-    $('cat-editor').close();
+    close('cat-editor');
     change(state.items.map(x => { if (x.catId !== c.id) return x; const { catId, ...rest } = x; return rest; }), `${c.name} : catégorie supprimée`, state.cats.filter(x => x !== c));
     catsChanged();
   };
 
   /* ---------- Navigation ---------- */
-  const move = k => { const d = new Date(view.y, view.m + k, 1); view = { y: d.getFullYear(), m: d.getMonth() }; picked = null; renderMonth(today()); };
+  const move = k => { const d = new Date(view.y, view.m + k, 1); view = { y: d.getFullYear(), m: d.getMonth() }; picked = null; month(k); };
   $('prev').onclick = () => move(-1);
   $('next').onclick = () => move(1);
   $('cal').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    const d = Number(b.dataset.day); picked = picked === d ? null : d; renderMonth(today());
+    const d = Number(b.dataset.day); picked = picked === d ? null : d; month();
     $('cal').querySelector(`[data-day="${d}"]`)?.focus();
   };
-  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => { state.view = b.dataset.view; save(); render(); };
+  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => {
+    if (state.view === b.dataset.view) return;
+    state.view = b.dataset.view; save(); render(state.view === 'calendar' ? 1 : -1);
+  };
   $('sort').onchange = e => { state.sort = e.target.value; save(); render(); };
 
   /* ---------- Démarrage ---------- */
   const network = () => { $('net').hidden = navigator.onLine; };
-  addEventListener('online', network); addEventListener('offline', network); network();
+  for (const type of ['online', 'offline']) addEventListener(type, () => motion(network, [main]));
+  network();
   // Sans cet écouteur, Safari sur iPhone n'affiche pas l'état « appuyé » des boutons.
   document.addEventListener('touchstart', () => {}, { passive: true });
   let last = JSON.stringify(today());
