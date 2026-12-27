@@ -9,6 +9,7 @@
   --sheet:light-dark(#f7f9f8,#212121);
   --ink:light-dark(#10211f,#f4f4f4);
   --soft:light-dark(#5e6f6d,#a6a6a6);
+  --none:light-dark(#9aa8a6,#7a7a7a);
   --line:light-dark(#10211f14,#ffffff14);
   --bad:light-dark(#b3261e,#ff9b8c);
   --on:light-dark(#123f42,#86d3cc);
@@ -159,4 +160,18 @@ body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 dialog{overscroll-behavior:contain}
 .swatches button{transition:box-shadow .2s ease,transform .16s ease}
 #form input,#form select,#cat-form input{transition:border-color .2s ease,background-color .2s ease}
+/* Prolonge le volet sous le bord de l'écran : sur iPhone, une bande du fond assombri pouvait rester visible en dessous. */
+@media(max-width:600px){dialog{box-shadow:0 60vh 0 var(--sheet)}}
 @media(max-width:600px){dialog::before{content:"";display:block;width:40px;height:5px;margin:-14px auto 14px;border-radius:3px;background:light-dark(#10211f33,#ffffff40)}}
+
+/* Répartition par catégorie, sous le total */
+.split{display:flex;gap:3px;height:14px;margin-top:20px;border-radius:7px;overflow:hidden}
+.split i{flex:0 1 0;min-width:6px;border-radius:3px;background:var(--none);transition:flex-grow .5s cubic-bezier(.2,.8,.2,1),background-color .3s ease,opacity .3s ease}
+.split .gone{min-width:0}
+.split .dim{opacity:.22}
+.legend{position:relative;display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:14px;color:var(--soft)}
+.legend>span{display:inline-flex;align-items:center;gap:7px;max-width:100%}
+.legend>.dim{opacity:.5}
+.legend span span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend b{font-weight:650;color:var(--ink);white-space:nowrap}
+.legend .dot{background:var(--cat,var(--none))}

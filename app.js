@@ -330,8 +330,8 @@
   }
 
   const main = document.querySelector('main');
-  const blocks = () => [main, $('all'), $('calendar'), $('filter'), $('list'), $('cal'), $('day')];
-  const cards = () => [$('list'), $('cal'), $('day'), $('filter')];
+  const blocks = () => [$('legend'), main, $('all'), $('calendar'), $('filter'), $('list'), $('cal'), $('day')];
+  const cards = () => [document.querySelector('header'), $('list'), $('cal'), $('day'), $('filter')];
   let started = false;
   function render(slide = 0) {
     if (!started) { started = true; return draw(); }
@@ -346,6 +346,7 @@
     const total = items.reduce((s, x) => s + yearly(x), 0);
     count($('avg'), total / 12);
     $('year').textContent = items.length ? `${round(total)} par an` : 'Rien d’enregistré';
+    renderSplit();
     $('demo').hidden = !state.items.some(x => x.demo);
     const isCal = state.view === 'calendar';
     $('calendar').hidden = !isCal; $('all').hidden = isCal;
@@ -353,6 +354,35 @@
     renderFilter();
     renderMonth(t);
     renderList(t);
+  }
+
+  // Barre des catégories : la part de chacune dans le total moyen. Un filtre estompe les autres.
+  function renderSplit() {
+    const sum = list => list.reduce((s, x) => s + yearly(x) / 12, 0), all = sum(state.items);
+    const shares = [...state.cats.map(c => ({ id: c.id, name: c.name, c, v: sum(state.items.filter(x => x.catId === c.id)) })),
+      { id: 'none', name: 'Sans catégorie', c: null, v: sum(state.items.filter(x => !catOf(x))) }].filter(s => s.v > 0);
+    const bar = $('split'), show = shares.some(s => s.c);
+    bar.hidden = $('legend').hidden = !show;
+    if (!show) { bar.replaceChildren(); $('legend').replaceChildren(); return; }
+    bar.setAttribute('aria-label', 'Répartition : ' + shares.map(s => `${s.name} ${Math.round(s.v / all * 100)} %`).join(', '));
+    // Les segments sont conservés d'un affichage à l'autre : leur largeur et leur couleur changent par transition.
+    const old = new Map([...bar.children].map(n => [n.dataset.key, n])), fresh = !old.size;
+    let place = null;
+    for (const s of [...shares].reverse()) {
+      let n = old.get(s.id); old.delete(s.id);
+      if (!n) { n = el('i'); n.dataset.key = s.id; if (!fresh) n.style.flexGrow = 0; }
+      if (n.nextSibling !== place || !n.parentNode) bar.insertBefore(n, place);
+      place = n;
+      n.getBoundingClientRect();
+      n.classList.remove('gone');
+      n.style.backgroundColor = s.c ? COLORS[s.c.color][1] : ''; n.style.flexGrow = s.v / all * 1000;
+      n.classList.toggle('dim', !!filter && filter !== s.id);
+    }
+    for (const n of old.values()) { n.classList.add('gone'); n.style.flexGrow = 0; setTimeout(() => { if (n.classList.contains('gone')) n.remove(); }, calm.matches ? 0 : 500); }
+    $('legend').replaceChildren(...shares.map(s => {
+      const n = el('span', filter && filter !== s.id ? 'dim' : ''), dot = el('i', 'dot'); n.dataset.key = s.id;
+      n.append(s.c ? paint(dot, s.c) : dot, el('span', '', s.name), el('b', '', round(s.v))); return n;
+    }));
   }
 
   function renderFilter() {
