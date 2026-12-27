@@ -160,8 +160,6 @@ body.locked{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 dialog{overscroll-behavior:contain}
 .swatches button{transition:box-shadow .2s ease,transform .16s ease}
 #form input,#form select,#cat-form input{transition:border-color .2s ease,background-color .2s ease}
-/* Prolonge le volet sous le bord de l'écran : sur iPhone, une bande du fond assombri pouvait rester visible en dessous. */
-@media(max-width:600px){dialog{box-shadow:0 60vh 0 var(--sheet)}}
 @media(max-width:600px){dialog::before{content:"";display:block;width:40px;height:5px;margin:-14px auto 14px;border-radius:3px;background:light-dark(#10211f33,#ffffff40)}}
 
 /* Répartition par catégorie, sous le total */
@@ -175,3 +173,11 @@ dialog{overscroll-behavior:contain}
 .legend span span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legend b{font-weight:650;color:var(--ink);white-space:nowrap}
 .legend .dot{background:var(--cat,var(--none))}
+
+/* iOS 26 : une application installée dont la page est plus courte que l'écran perd en bas la hauteur de la barre d'état
+   (WebKit 301108). Un volet ouvert fixe le corps de la page, donc c'est la racine qui doit garder toute la hauteur. */
+html{background:var(--bg);transition:background-color .3s ease}
+@media(display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top,0px)))}}
+body.locked{min-height:100lvh}
+/* Si une bande subsistait malgré tout, elle prendrait la couleur du volet. */
+@media(max-width:600px){html.sheet{background:var(--sheet)}}

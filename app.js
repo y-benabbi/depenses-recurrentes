@@ -225,7 +225,7 @@
   }
   function unlock() {
     if (scrollY0 === null || document.querySelector('dialog[open]')) return;
-    document.body.classList.remove('locked'); document.body.style.top = '';
+    document.documentElement.classList.remove('sheet'); document.body.classList.remove('locked'); document.body.style.top = '';
     scrollTo(0, scrollY0); scrollY0 = null;
   }
   const narrow = matchMedia('(max-width: 600px)');
@@ -239,13 +239,14 @@
   // Le titre reçoit le focus à l'ouverture : aucun champ n'est sélectionné, le clavier reste fermé.
   function open(id) {
     const d = $(id); if (leaving.has(d)) finish(d);
-    lock(); d.style.setProperty('--dim', 0); d.showModal();
+    lock(); document.documentElement.classList.add('sheet'); d.style.setProperty('--dim', 0); d.showModal();
     d.querySelector('h2').focus({ preventScroll: true }); d.scrollTop = 0;
     if (!calm.matches) play(d, [{ transform: away(), opacity: narrow.matches ? 1 : 0 }, { transform: 'none', opacity: 1 }], { duration: 380 });
     d.getBoundingClientRect(); d.style.setProperty('--dim', 1);
   }
   function close(id) {
     const d = $(id); if (!d.open || leaving.has(d)) return;
+    if (![...document.querySelectorAll('dialog[open]')].some(x => x !== d && !leaving.has(x))) document.documentElement.classList.remove('sheet');
     if (calm.matches) return finish(d);
     d.inert = true; d.classList.remove('dragging'); d.style.setProperty('--dim', 0);
     const a = d.animate([{ transform: d.style.transform || 'none', opacity: 1 }, { transform: away(), opacity: narrow.matches ? 1 : 0 }], { duration: 260, easing: 'cubic-bezier(.4,0,.7,.4)', fill: 'forwards' });
