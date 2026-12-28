@@ -144,7 +144,7 @@ main{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .scroller .chip{flex:none;min-height:38px;padding:0 13px}
 .chip b{font-weight:650;color:var(--ink)}
 .chip[aria-pressed=true] b{color:inherit}
-.listhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0;padding:0 10px 0 16px}
 .listhead h2{font-size:15px;font-weight:600;letter-spacing:0;color:var(--soft)}
 .sort select{min-height:44px;border:0;background:none;color:var(--on);font-size:15px;font-weight:600;text-align:right}
 .sort option{background:var(--sheet);color:var(--ink)}
@@ -273,3 +273,5 @@ button,.line,[role=switch]{-webkit-tap-highlight-color:transparent}
 [data-glass] .sheethead::before{content:"";position:absolute;z-index:-1;inset:-26px -18px -14px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);-webkit-mask:linear-gradient(#000 65%,transparent);mask:linear-gradient(#000 65%,transparent);opacity:0;transition:opacity .2s ease}
 [data-glass] .scrolled .sheethead::before{opacity:1}
 [data-glass] body::before{background:light-dark(#123f42c7,#1a1a1a99);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%)}
+/* iOS floute de lui-même les 30 premiers points sous la barre d'état : le contenu commence plus bas. */
+@media(display-mode:standalone){[data-glass] main{padding-top:calc(26px + env(safe-area-inset-top,0px))}}
