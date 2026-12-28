@@ -12,3 +12,10 @@ En pratique, dans `app.js` :
 - Nouveau bloc ou nouvelle liste : l'ajouter à `blocks()` et donner à chaque élément une clé stable (`dataset.key` ou `id`).
 - Simple changement de couleur ou de bordure : une transition CSS suffit.
 - Toujours respecter le réglage « Réduire les animations » du téléphone (`calm.matches`).
+
+## Interface
+
+- Navigation : les trois onglets de `.dock` (`TABS` dans `app.js`). L'ajout est un bouton à part, jamais un onglet.
+- Le style des boutons suit l'appareil : `data-os` vaut `ios` (par défaut) ou `android`. Tout nouveau bouton doit convenir aux deux.
+- Nouveau réglage : l'ajouter à `PREFS` et à `cleanPrefs()`, avec une valeur par défaut qui ne change rien aux données déjà enregistrées. Le modifier avec `setPref()`.
+- Tout montant affiché porte la classe `secret`, pour pouvoir être masqué.

@@ -32,6 +32,11 @@
     blue: ['Bleu', '#2563eb'], orange: ['Orange', '#c2560c'], green: ['Vert', '#2e7d32'], pink: ['Rose', '#d12f7a'],
     violet: ['Violet', '#7c3aed'], red: ['Rouge', '#c62828'], teal: ['Turquoise', '#0e7c86'], ochre: ['Ocre', '#8f6400'],
   };
+  // Couleur de l'application : [nom, fond clair, fond sombre, texte posé sur la version sombre].
+  const ACCENTS = {
+    lagoon: ['Lagon', '#123f42', '#86d3cc', '#0d2523'], blue: ['Bleu', '#1d4ed8', '#8fb6ff', '#0a1f44'], violet: ['Violet', '#5b2bbd', '#c5adff', '#22104a'],
+    pink: ['Rose', '#a81d62', '#ff9fc8', '#45092a'], orange: ['Orange', '#a8460a', '#ffb583', '#3d1a03'], graphite: ['Graphite', '#2b2b2b', '#e6e6e6', '#1a1a1a'],
+  };
   const DAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
   const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2024, m, 1).toLocaleDateString('fr-FR', { month: 'long' }));
   // m : période en mois ; w : période en semaines
@@ -46,7 +51,7 @@
   const $ = id => document.getElementById(id);
   const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
   const eur0 = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
-  const money = c => (c % 100 ? eur : eur0).format(c / 100);
+  const money = c => (c % 100 && state.prefs.cents ? eur : eur0).format(c / 100);
   const round = c => eur0.format(c / 100);
 
   /* ---------- Dates : toujours locales, au format AAAA-MM-JJ ---------- */
@@ -118,17 +123,25 @@
         date: x.date, ...(cats.some(c => c.id === x.catId) && { catId: x.catId }), ...(x.demo === true && { demo: true }),
       }));
   }
+  const PREFS = { theme: 'auto', accent: 'lagoon', period: 'month', cents: true, hide: false, cap: null };
+  function cleanPrefs(p) {
+    p = p && typeof p === 'object' ? p : {};
+    return {
+      theme: ['auto', 'light', 'dark'].includes(p.theme) ? p.theme : PREFS.theme, accent: Object.hasOwn(ACCENTS, p.accent) ? p.accent : PREFS.accent,
+      period: p.period === 'year' ? 'year' : 'month', cents: p.cents !== false, hide: p.hide === true, cap: Number.isSafeInteger(p.cap) && p.cap > 0 ? p.cap : null,
+    };
+  }
   let canSave = true;
   function load() {
     let raw = null;
     try { raw = localStorage.getItem(KEY); } catch { canSave = false; }
-    if (raw === null) return { items: samples(), cats: defaultCats(), sort: 'date', view: 'list' };
+    if (raw === null) return { items: samples(), cats: defaultCats(), sort: 'date', view: 'list', prefs: cleanPrefs() };
     try {
       const s = JSON.parse(raw), cats = cleanCats(s.cats), items = clean(s.items, cats);
-      if (items) return { items, cats, sort: ['date', 'amount', 'name'].includes(s.sort) ? s.sort : 'date', view: s.view === 'calendar' ? 'calendar' : 'list' };
+      if (items) return { items, cats, sort: ['date', 'amount', 'name'].includes(s.sort) ? s.sort : 'date', view: s.view === 'calendar' ? 'calendar' : 'list', prefs: cleanPrefs(s.prefs) };
     } catch { /* contenu illisible : mis de côté ci-dessous */ }
     try { localStorage.setItem(KEY + '-illisible', raw); } catch { /* rien à faire */ }
-    return { items: [], cats: defaultCats(), sort: 'date', view: 'list' };
+    return { items: [], cats: defaultCats(), sort: 'date', view: 'list', prefs: cleanPrefs() };
   }
   const state = load();
   function save() {
@@ -159,13 +172,13 @@
     return { key: keyOf(group), kids };
   }
   // Éléments dont on anime la couleur ou le contenu.
-  const parts = node => node.matches('li') ? [...node.querySelectorAll('button > *')] : node.matches('button, span, h2, h3, .month-sum, .empty') ? [node] : [];
+  const parts = node => node.matches('li') ? [...node.querySelectorAll('button > *')] : node.matches('button, span, h2, h3, .month-sum, .sub, .empty') ? [node] : [];
 
   // Laisse un élément disparu s'effacer là où il était.
   function leave(group, old, slide, delay) {
     const node = old.copy || (old.node.isConnected ? old.node.cloneNode(true) : old.node);
     node.hidden = false; node.inert = true; node.dataset.ghost = '1'; node.setAttribute('aria-hidden', 'true');
-    node.style.cssText += `;position:absolute;margin:0;left:${old.x}px;top:${old.y}px;width:${old.w}px;height:${old.h}px;pointer-events:none`;
+    node.style.cssText += `;position:absolute;margin:0;left:${old.x + group.scrollLeft}px;top:${old.y}px;width:${old.w}px;height:${old.h}px;pointer-events:none`;
     group.append(node);
     const x = slide && node.matches('section, #cal') ? -slide * 36 : 0;
     play(node, [{ opacity: 1 }, { opacity: 0, transform: x ? `translateX(${x}px)` : 'scale(.96)' }], { duration: 220, delay }).finished.catch(() => {}).then(() => node.remove());
@@ -284,7 +297,7 @@
     d.addEventListener('touchend', drop); d.addEventListener('touchcancel', drop);
   }
   // Mise à jour animée à l'intérieur d'un volet.
-  const inSheet = (id, update) => motion(update, [...$(id).querySelectorAll('form, .when, #f-cat, #cats-list')], { grow: [$(id)] });
+  const inSheet = (id, update) => motion(update, [...$(id).querySelectorAll('form, .group, .line, #f-cat')], { grow: [$(id)] });
 
   /* ---------- Affichage ---------- */
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -292,10 +305,10 @@
   const catOf = x => state.cats.find(c => c.id === x.catId);
   const shown = () => !filter ? state.items : state.items.filter(x => filter === 'none' ? !catOf(x) : x.catId === filter);
   const paint = (node, c) => { if (c) node.style.setProperty('--cat', COLORS[c.color][1]); return node; };
-  function chip(label, c, id, on) {
+  function chip(label, c, id, on, sum) {
     const b = el('button', 'chip'); b.type = 'button'; b.dataset.cat = id; b.dataset.key = 'c' + id; b.setAttribute('aria-pressed', String(on));
     if (c) b.append(paint(el('i', 'dot'), c));
-    b.append(el('span', '', label)); return b;
+    b.append(el('span', '', label)); if (sum) b.append(el('b', 'secret', sum)); return b;
   }
   const byName = (a, b) => a.name.localeCompare(b.name, 'fr');
 
@@ -314,7 +327,7 @@
   }
   // Prix avec des centimes plus discrets.
   function price(c) {
-    const m = money(c), i = m.search(/[,\s\u00a0\u202f](?=\d\d\s*€$|€$)/), p = el('span', 'a');
+    const m = money(c), i = m.search(/[,\s\u00a0\u202f](?=\d\d\s*€$|€$)/), p = el('span', 'a secret');
     if (i < 0) p.textContent = m; else p.append(m.slice(0, i), el('small', '', m.slice(i)));
     return p;
   }
@@ -323,16 +336,17 @@
     const li = el('li'), b = el('button'), mark = el('span', 'mark'), detail = el('span', 'd'), c = catOf(x);
     mark.append(icon(iconOf(x.name)));
     if (c) { paint(mark, c).classList.add('has'); detail.append(el('b', '', c.name)); }
-    if (c && when) detail.append(' · ');
-    if (when) detail.append(el('span', soon ? 'soon' : '', when));
+    if (when) detail.append(el('span', soon ? 'soon' : '', (c ? '· ' : '') + when));
     li.dataset.key = x.id; b.type = 'button'; b.dataset.id = x.id; b.title = 'Modifier';
     b.append(mark, el('span', 'n', x.name), price(x.cents), detail, el('span', 'f', FREQS[x.freq].short));
     li.append(b); return li;
   }
 
   const main = document.querySelector('main');
-  const blocks = () => [$('legend'), main, $('all'), $('calendar'), $('filter'), $('list'), $('cal'), $('day')];
-  const cards = () => [document.querySelector('header'), $('list'), $('cal'), $('day'), $('filter')];
+  const TABS = ['list', 'calendar', 'settings'];
+  let tab = state.view;
+  const blocks = () => [$('summary'), main, $('all'), $('calendar'), $('filter'), $('list'), $('cal'), $('day'), $('listhead')];
+  const cards = () => [$('summary'), $('list'), $('cal'), $('day')];
   let started = false;
   function render(slide = 0) {
     if (!started) { started = true; return draw(); }
@@ -345,13 +359,21 @@
     if (filter === 'none' ? state.items.every(catOf) : !state.cats.some(c => c.id === filter)) filter = null;
     const items = shown();
     const total = items.reduce((s, x) => s + yearly(x), 0);
-    count($('avg'), total / 12);
-    $('year').textContent = items.length ? `${round(total)} par an` : 'Rien d’enregistré';
+    const byYear = state.prefs.period === 'year', cap = state.prefs.cap, left = cap && cap - total / 12;
+    count($('avg'), byYear ? total : total / 12);
+    $('per').textContent = byYear ? 'par an' : 'par mois';
+    $('year').textContent = !items.length ? 'Rien d’enregistré' : (byYear ? `${round(total / 12)} par mois` : `${round(total)} par an`)
+      + (cap && !filter ? (left >= 0 ? `, ${round(left)} sous le plafond` : `, plafond dépassé de ${round(-left)}`) : '');
+    $('year').classList.toggle('over', !!cap && !filter && left < 0);
     renderSplit();
     $('demo').hidden = !state.items.some(x => x.demo);
-    const isCal = state.view === 'calendar';
-    $('calendar').hidden = !isCal; $('all').hidden = isCal;
-    for (const b of document.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+    $('summary').hidden = $('filter').hidden = tab === 'settings';
+    $('calendar').hidden = tab !== 'calendar'; $('all').hidden = tab !== 'list'; $('settings').hidden = tab !== 'settings';
+    TABS.forEach((name, i) => {
+      const b = document.querySelector(`.tabs [data-view=${name}]`);
+      if (name === tab) { b.setAttribute('aria-current', 'page'); b.parentElement.style.setProperty('--i', i); } else b.removeAttribute('aria-current');
+    });
+    renderSettings();
     renderFilter();
     renderMonth(t);
     renderList(t);
@@ -363,8 +385,8 @@
     const shares = [...state.cats.map(c => ({ id: c.id, name: c.name, c, v: sum(state.items.filter(x => x.catId === c.id)) })),
       { id: 'none', name: 'Sans catégorie', c: null, v: sum(state.items.filter(x => !catOf(x))) }].filter(s => s.v > 0);
     const bar = $('split'), show = shares.some(s => s.c);
-    bar.hidden = $('legend').hidden = !show;
-    if (!show) { bar.replaceChildren(); $('legend').replaceChildren(); return; }
+    bar.hidden = !show;
+    if (!show) { bar.replaceChildren(); return; }
     bar.setAttribute('aria-label', 'Répartition : ' + shares.map(s => `${s.name} ${Math.round(s.v / all * 100)} %`).join(', '));
     // Les segments sont conservés d'un affichage à l'autre : leur largeur et leur couleur changent par transition.
     const old = new Map([...bar.children].map(n => [n.dataset.key, n])), fresh = !old.size;
@@ -380,17 +402,14 @@
       n.classList.toggle('dim', !!filter && filter !== s.id);
     }
     for (const n of old.values()) { n.classList.add('gone'); n.style.flexGrow = 0; setTimeout(() => { if (n.classList.contains('gone')) n.remove(); }, calm.matches ? 0 : 500); }
-    $('legend').replaceChildren(...shares.map(s => {
-      const n = el('span', filter && filter !== s.id ? 'dim' : ''), dot = el('i', 'dot'); n.dataset.key = s.id;
-      n.append(s.c ? paint(dot, s.c) : dot, el('span', '', s.name), el('b', '', round(s.v))); return n;
-    }));
   }
 
   function renderFilter() {
-    const manage = el('button', 'chip manage', 'Gérer'); manage.type = 'button'; manage.dataset.key = 'manage'; manage.setAttribute('aria-label', 'Gérer les catégories');
-    const some = state.items.some(catOf), none = some && !state.items.every(catOf);
-    $('filter').replaceChildren(chip('Tout', null, '', !filter), ...state.cats.map(c => chip(c.name, c, c.id, filter === c.id)),
-      ...(none ? [chip('Sans catégorie', null, 'none', filter === 'none')] : []), manage);
+    const year = state.prefs.period === 'year' ? 1 : 12, sum = list => { const v = list.reduce((s, x) => s + yearly(x) / year, 0); return v ? round(v) : ''; };
+    const none = state.items.filter(x => !catOf(x)), some = none.length < state.items.length;
+    $('filter').replaceChildren(...(!state.cats.length ? [] : [chip('Tout', null, '', !filter),
+      ...state.cats.map(c => chip(c.name, c, c.id, filter === c.id, sum(state.items.filter(x => x.catId === c.id)))),
+      ...(some && none.length ? [chip('Sans catégorie', null, 'none', filter === 'none', sum(none))] : [])]));
   }
 
   function renderMonth(t) {
@@ -410,7 +429,7 @@
       if (sums[d]) {
         c.type = 'button'; c.dataset.day = d;
         if (now && d < t.d) c.classList.add('past');
-        c.append(el('b', '', sums[d] >= 1e6 ? Math.round(sums[d] / 1e5) + ' k€' : round(sums[d]).replace(/\s/g, '')));
+        c.append(el('b', 'secret', sums[d] >= 1e6 ? Math.round(sums[d] / 1e5) + ' k€' : round(sums[d]).replace(/\s/g, '')));
         const here = state.cats.filter(k => days[d].some(x => x.catId === k.id)), dots = el('em');
         dots.append(...here.slice(0, 4).map(k => paint(el('i', 'dot'), k))); c.append(dots);
         c.setAttribute('aria-label', [`${d} ${title}`, money(sums[d]), ...here.map(k => k.name)].join(', '));
@@ -435,7 +454,8 @@
     $('list').replaceChildren(...rows.map(({ x, n, k }) => row(x, relative(n, t), k - now <= 7)));
     $('empty').hidden = rows.length > 0;
     $('empty').textContent = filter ? 'Aucune dépense dans cette catégorie.' : 'Aucune dépense pour l’instant. Ajoutez un loyer, un abonnement ou une assurance.';
-    $('sort').parentElement.hidden = rows.length < 2;
+    $('listcount').textContent = `${rows.length} dépense${rows.length > 1 ? 's' : ''}`;
+    $('listhead').hidden = !rows.length;
   }
 
   /* ---------- Message avec annulation ---------- */
@@ -543,6 +563,7 @@
     if (!name) return flag('f-name', 'Il manque l’intitulé', 'Un mot suffit pour la reconnaître, par exemple Loyer.');
     if (!amount) return flag('f-amount', $('f-amount').value.trim() ? 'Ce prix n’est pas lisible' : 'Il manque le prix', 'Écrivez un montant comme 29,99.');
     const item = { id: editing || newId(), name, cents: amount, freq, date: anchor(), ...(chosen && { catId: chosen }) };
+    if (tab === 'settings') tab = 'list';
     if (filter && filter !== (chosen || 'none')) filter = null; // la dépense enregistrée reste visible
     close('editor');
     change(editing ? state.items.map(x => x.id === editing ? item : x) : [...state.items, item], editing ? `${name} : modifié` : `${name} : ajouté`);
@@ -581,7 +602,6 @@
   function catsChanged() { inSheet('cats', renderCats); if ($('editor').open) inSheet('editor', renderChoice); }
   $('filter').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.cat === undefined) { renderCats(); return open('cats'); }
     const id = b.dataset.cat; filter = id && filter !== id ? id : null; picked = null; render();
     [...$('filter').children].find(x => x.dataset.cat === id)?.focus();
   };
@@ -609,6 +629,14 @@
   };
 
   /* ---------- Navigation ---------- */
+  const places = {}; // position de défilement de chaque onglet
+  for (const b of document.querySelectorAll('.tabs [data-view]')) b.onclick = () => {
+    const to = b.dataset.view, slide = Math.sign(TABS.indexOf(to) - TABS.indexOf(tab));
+    if (!slide) return scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+    places[tab] = scrollY; tab = to;
+    if (to !== 'settings') { state.view = to; save(); }
+    render(slide); scrollTo(0, places[to] || 0);
+  };
   const move = k => { const d = new Date(view.y, view.m + k, 1); view = { y: d.getFullYear(), m: d.getMonth() }; picked = null; month(k); };
   $('prev').onclick = () => move(-1);
   $('next').onclick = () => move(1);
@@ -617,13 +645,74 @@
     const d = Number(b.dataset.day); picked = picked === d ? null : d; month();
     $('cal').querySelector(`[data-day="${d}"]`)?.focus();
   };
-  for (const b of document.querySelectorAll('[data-view]')) b.onclick = () => {
-    if (state.view === b.dataset.view) return;
-    state.view = b.dataset.view; save(); render(state.view === 'calendar' ? 1 : -1);
-  };
   $('sort').onchange = e => { state.sort = e.target.value; save(); render(); };
 
+  /* ---------- Réglages ---------- */
+  let revealed = false;
+  const veil = () => document.body.classList.toggle('private', state.prefs.hide && !revealed);
+  function applyPrefs() {
+    const { theme, accent } = state.prefs, root = document.documentElement, [, light, dark, ink] = ACCENTS[accent];
+    if (theme === 'auto') delete root.dataset.theme; else root.dataset.theme = theme;
+    root.style.setProperty('--on', `light-dark(${light},${dark})`); root.style.setProperty('--onink', `light-dark(#ffffff,${ink})`);
+    for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = (theme === 'auto' ? m.media.includes('dark') : theme === 'dark') ? '#1a1a1a' : '#f2f4f3';
+    veil();
+  }
+  $('accents').append(...Object.entries(ACCENTS).map(([k, [name, light, dark]]) => {
+    const b = el('button'); b.type = 'button'; b.dataset.accent = k; b.setAttribute('aria-label', name); b.style.setProperty('--cat', `light-dark(${light},${dark})`); return b;
+  }));
+  function renderSettings() {
+    for (const s of document.querySelectorAll('.seg')) s.style.setProperty('--n', s.children.length), [...s.children].forEach((b, i) => {
+      const on = b.dataset.value === state.prefs[s.dataset.pref]; b.setAttribute('aria-pressed', String(on)); if (on) s.style.setProperty('--i', i);
+    });
+    for (const b of $('accents').children) b.setAttribute('aria-pressed', String(b.dataset.accent === state.prefs.accent));
+    for (const i of document.querySelectorAll('[role=switch]')) i.checked = state.prefs[i.dataset.pref];
+    if (document.activeElement !== $('p-cap')) $('p-cap').value = state.prefs.cap ? money(state.prefs.cap) : '';
+    $('cats-count').textContent = state.cats.length;
+  }
+  function setPref(key, value) {
+    if (state.prefs[key] === value) return;
+    state.prefs = { ...state.prefs, [key]: value }; revealed = false;
+    if (!save()) failed();
+    const paintAll = () => { applyPrefs(); render(); };
+    // Un changement de couleurs se fait en fondu sur tout l'écran.
+    if ((key === 'theme' || key === 'accent') && document.startViewTransition && !calm.matches) document.startViewTransition(paintAll).finished.catch(() => {}); else paintAll();
+  }
+  $('settings').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b?.dataset.value) setPref(b.parentElement.dataset.pref, b.dataset.value);
+    if (b?.dataset.accent) setPref('accent', b.dataset.accent);
+  });
+  $('settings').addEventListener('change', e => {
+    const i = e.target;
+    if (i.matches('[role=switch]')) setPref(i.dataset.pref, i.checked);
+    if (i !== $('p-cap')) return;
+    const text = i.value.trim(), v = text ? cents(text) : null;
+    if (text && !v) toast('Ce plafond n’est pas lisible. Écrivez un montant comme 900.'); else setPref('cap', v);
+    i.value = state.prefs.cap ? money(state.prefs.cap) : '';
+  });
+  $('p-cap').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  // Le total révèle les montants masqués ; sinon il alterne entre mois et année.
+  $('total').onclick = () => {
+    if (state.prefs.hide && !revealed) { revealed = true; veil(); return; }
+    const keep = revealed; setPref('period', state.prefs.period === 'year' ? 'month' : 'year'); revealed = keep; veil();
+  };
+  $('open-cats').onclick = () => { renderCats(); open('cats'); };
+  const version = async () => {
+    const names = 'caches' in window ? await caches.keys().catch(() => []) : [];
+    $('version').textContent = names.filter(n => /-v\d+$/.test(n)).map(n => Number(n.split('-v').pop())).sort((a, b) => b - a).slice(0, 1).map(n => 'Version ' + n).join('');
+  };
+  $('update').onclick = async () => {
+    if (!navigator.onLine) return toast('Vous êtes hors ligne. La mise à jour se fera à la prochaine ouverture avec du réseau.');
+    try {
+      const reg = await navigator.serviceWorker.getRegistration(); await reg.update();
+      toast(reg.installing || reg.waiting ? 'Nouvelle version trouvée, elle s’installe.' : 'Vous avez déjà la dernière version.');
+    } catch { toast('Impossible de vérifier pour l’instant. Réessayez dans un moment.'); }
+  };
+
   /* ---------- Démarrage ---------- */
+  // Le style des boutons suit l'appareil.
+  document.documentElement.dataset.os = /Android/i.test(navigator.userAgent) ? 'android' : 'ios';
+  applyPrefs(); version();
   const network = () => { $('net').hidden = navigator.onLine; };
   for (const type of ['online', 'offline']) addEventListener(type, () => motion(network, [main]));
   network();
@@ -631,11 +720,12 @@
   document.addEventListener('touchstart', () => {}, { passive: true });
   let last = JSON.stringify(today());
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { revealed = false; veil(); }
     const d = JSON.stringify(today());
     if (!document.hidden && d !== last) { last = d; view = today(); picked = null; render(); }
   });
   // Une autre fenêtre de l'application a modifié les données.
-  addEventListener('storage', e => { if (e.key === KEY && e.newValue) { Object.assign(state, load()); render(); } });
+  addEventListener('storage', e => { if (e.key === KEY && e.newValue) { Object.assign(state, load()); applyPrefs(); render(); } });
   render();
   if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) {
     const sw = navigator.serviceWorker, updating = !!sw.controller;
@@ -644,6 +734,6 @@
     sw.register('sw.js').then(reg => {
       document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => {});
-    navigator.serviceWorker.ready.then(() => { $('offline').textContent = 'Prête à fonctionner sans connexion.'; });
+    navigator.serviceWorker.ready.then(() => { $('offline').textContent = 'L’application fonctionne aussi hors ligne.'; version(); });
   }
 }
