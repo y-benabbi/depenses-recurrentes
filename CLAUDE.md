@@ -19,3 +19,4 @@ En pratique, dans `app.js` :
 - Le style des boutons suit l'appareil : `data-os` vaut `ios` (par défaut) ou `android`. Tout nouveau bouton doit convenir aux deux.
 - Nouveau réglage : l'ajouter à `PREFS` et à `cleanPrefs()`, avec une valeur par défaut qui ne change rien aux données déjà enregistrées. Le modifier avec `setPref()`.
 - Tout montant affiché porte la classe `secret`, pour pouvoir être masqué.
+- Verre (`data-glass`, iPhone et iPad seulement) : une surface qui flotte au-dessus du contenu reçoit un vrai flou et `--float` ; une surface posée sur la page reçoit seulement `--shine`, sans `backdrop-filter`.

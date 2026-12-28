@@ -268,6 +268,7 @@
   for (const d of document.querySelectorAll('dialog')) {
     d.addEventListener('cancel', e => { e.preventDefault(); close(d.id); });
     d.addEventListener('close', () => { if (!d.open) finish(d); });
+    d.addEventListener('scroll', () => d.classList.toggle('scrolled', d.scrollTop > 4), { passive: true });
     // Glisser vers le bas : le volet suit le doigt, puis se ferme ou revient en place.
     let start = null;
     d.addEventListener('touchstart', e => {
@@ -712,6 +713,11 @@
   /* ---------- Démarrage ---------- */
   // Le style des boutons suit l'appareil.
   document.documentElement.dataset.os = /Android/i.test(navigator.userAgent) ? 'android' : 'ios';
+  // Effet verre : iPhone et iPad seulement (un iPad se présente comme un Mac tactile), sauf si l'appareil réduit la transparence.
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const solid = matchMedia('(prefers-reduced-transparency: reduce)');
+  const glass = () => document.documentElement.toggleAttribute('data-glass', apple && !solid.matches);
+  solid.addEventListener('change', glass); glass();
   applyPrefs(); version();
   const network = () => { $('net').hidden = navigator.onLine; };
   for (const type of ['online', 'offline']) addEventListener(type, () => motion(network, [main]));
